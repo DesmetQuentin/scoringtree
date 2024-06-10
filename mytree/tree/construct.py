@@ -1,9 +1,7 @@
 from typing import TypeVar, List, Type
 import re
 import os
-import subprocess
-from tempfile import mkdtemp
-from shutil import rmtree
+from braceexpand import braceexpand
 
 from bigtree import Node, list_to_tree as bigtree_list_to_tree
 
@@ -42,25 +40,6 @@ def dir_to_tree(
     )
 
 
-def _expand_braces(input_string: str) -> List[str]:
-
-    # Create a temporary directory
-    temp_dir = mkdtemp()
-
-    try:
-        # Construct the mkdir -p command
-        command = f"mkdir -p {os.path.join(temp_dir, input_string)}"
-
-        # Run the command
-        subprocess.run(command, shell=True, check=True)
-
-        # Walk through the created directories and collect them
-        return _read_tree_dir(temp_dir)
-    finally:
-        # Clean up the temporary directory
-        rmtree(temp_dir)
-
-
 def list_to_tree(
     paths: List[str],
     sep: str = "/",
@@ -70,10 +49,15 @@ def list_to_tree(
 ) -> T:
 
     if expand:
-        paths = sum([_expand_braces(path) for path in paths], [])
+        paths = sum([list(braceexpand(path)) for path in paths], [])
+
+    print(paths)
 
     return bigtree_list_to_tree(
-        paths, sep=sep, duplicate_name_allowed=True, node_type=node_type
+        paths,
+        sep=sep,
+        duplicate_name_allowed=duplicate_name_allowed,
+        node_type=node_type,
     )
 
 
@@ -108,7 +92,10 @@ def _read_tree_file(file_name: str) -> str:
 
     # Replace placeholders with the original quoted texts
     for quote, text, quote_end in quoted_texts:
-        cleaned_text = cleaned_text.replace(placeholder, f"{quote}{text}{quote_end}", 1)
+        # cleaned_text = cleaned_text.replace(placeholder, f"{quote}{text}{quote_end}", 1)
+        cleaned_text = cleaned_text.replace(placeholder, text, 1)
+
+    print(cleaned_text)
 
     return cleaned_text
 

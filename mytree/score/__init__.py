@@ -2,10 +2,6 @@ from typing import Optional, Any, Dict
 
 from .config import ScoreConfig
 from .metric import Metric
-from .score import (
-    compute_leaf_scores,
-    compute_scores,
-)
 
 _config = ScoreConfig()
 
@@ -23,3 +19,9 @@ def configure(
     # Run configuration-dependent initializations
     _config.configure_scoring_profiles()
     _config.ready = True
+
+
+from .score import (
+    compute_leaf_scores,
+    compute_scores,
+)

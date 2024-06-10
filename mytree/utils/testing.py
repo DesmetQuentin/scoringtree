@@ -1,12 +1,12 @@
 from typing import Optional
-import pandas as pd
 import numpy as np
+from pandas import Series
 from scipy.stats import truncnorm
 
 __all__ = ["random_statistics"]
 
 
-def random_statistics(metric: str, sd: Optional[float], m: int = 10) -> pd.Series:
+def random_statistics(metric: str, sd: Optional[float], m: int = 10) -> Series:
     """
     Generate an ensemble of random values representing a selected metric.
 
@@ -15,7 +15,7 @@ def random_statistics(metric: str, sd: Optional[float], m: int = 10) -> pd.Serie
     m (int): The number of members in the ensemble.
 
     Returns:
-    pd.Series: A pandas Series indexed with "member 1", "member 2", ..., "member n".
+    Series: A pandas Series indexed with "member 1", "member 2", ..., "member n".
     """
     if metric not in {"MB", "CC", "NSD"}:
         raise ValueError("Metric must be one of {'MB', 'CC', 'NSD'}")
@@ -45,4 +45,4 @@ def random_statistics(metric: str, sd: Optional[float], m: int = 10) -> pd.Serie
         values = truncnorm.rvs(a, b, loc=mu, scale=sigma, size=m)
 
     index = [f"member {i+1}" for i in range(m)]
-    return pd.Series(values, index=index)
+    return Series(values, index=index)

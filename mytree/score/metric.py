@@ -1,4 +1,4 @@
-from typing import Tuple, Optional, Any
+from typing import Callable, Tuple, Optional, Any
 
 
 class Metric:
@@ -19,6 +19,7 @@ class Metric:
                 )
         self.bounds = bounds
 
+        self.transform: Callable[[float], float]
         # Determine if transform is a string or a callable
         if isinstance(transform, str):
             # Evaluate the string safely to get the callable

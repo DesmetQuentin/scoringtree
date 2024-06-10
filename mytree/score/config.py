@@ -1,11 +1,13 @@
 import logging
-from typing import Dict, Callable, Any
+from typing import TypeVar, Dict, Callable, Any
 import yaml
 import numpy as np
 
 from .metric import Metric
 
 log = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 
 def _check_config_validity(config: Dict[str, Any] = {}) -> None:
@@ -78,8 +80,8 @@ class ScoreConfig:
             ),
         }
 
-        self._cubic_scoring: Callable[[Any], Any] = lambda x: x
-        self._linear_scoring: Callable[[Any], Any] = lambda x: x
+        self._cubic_scoring: Callable[[float], float]  # = lambda x: x
+        self._linear_scoring: Callable[[float], float]  # = lambda x: x
 
         self.ready: bool = False
 
@@ -139,30 +141,38 @@ class ScoreConfig:
     def _configure_cubic_scoring(self) -> None:
 
         # Actual steepness ranges between -50 and 100
-        steepness = 1.5 * self.config["cubic_steepness"] - 50
+        steepness: float = 1.5 * self.config["cubic_steepness"] - 50
         # Central x
-        xc = -1
+        xc: float = -1
 
         # Set up the profile
-        d = 0.5
-        c = (1 - steepness / 100) * 0.5 / (-xc)
-        b = 0
-        a = (d + xc * c) / (-xc) ** 3
+        d: float = 0.5
+        c: float = (1 - steepness / 100) * 0.5 / (-xc)
+        b: float = 0
+        a: float = (d + xc * c) / (-xc) ** 3
 
-        self._cubic_scoring = lambda x: (
-            a * (x - xc) ** 3 + b * (x - xc) ** 2 + c * (x - xc) + d if x > xc else 0
-        )
+        def cubic_scoring(x: float) -> float:
+            return (
+                a * (x - xc) ** 3 + b * (x - xc) ** 2 + c * (x - xc) + d
+                if x > xc
+                else 0
+            )
+
+        self._cubic_scoring = cubic_scoring
 
     def _configure_linear_scoring(self) -> None:
 
         # Central x
-        xc = -1
+        xc: float = -1
 
         # Set up the profile
-        b = 0.5
-        a = 0.5 / (-xc)
+        b: float = 0.5
+        a: float = 0.5 / (-xc)
 
-        self._linear_scoring = lambda x: a * (x - xc) + b if x > xc else 0
+        def linear_scoring(x: float) -> float:
+            return a * (x - xc) + b if x > xc else 0
+
+        self._linear_scoring = linear_scoring
 
     def configure_scoring_profiles(self) -> None:
         if self.config["profile"] == "cubic":

@@ -1,7 +1,7 @@
 import logging
 from typing import TypeVar, Tuple
 import numpy as np
-import pandas as pd
+from pandas import Series
 
 from bigtree import find_full_path, postorder_iter
 
@@ -17,22 +17,21 @@ __all__ = [
 log = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=WeightedNode)
-TT = TypeVar("TT")
 
 
-def _apply_delta_sigma(data: pd.Series) -> pd.Series:
+def _apply_delta_sigma(data: Series) -> Series:
     delta = _config.config["tolerance_parameter"] * abs(max(data))
     sigma = 1 / abs((data + delta).mean())
     return sigma * (data + delta)
 
 
-def _apply_exponential_scoring(data: pd.Series) -> Tuple[pd.Series, int]:
+def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
     beta_bounds = _config.config["exp_beta_bounds"]
     tuning_metric = _config.config["exp_tuning_metric"]
     metric_target = _config.config["exp_metric_target"]
     convergence_flag: int = 0
 
-    def exponential(x: TT, beta: float) -> TT:
+    def exponential(x: float, beta: float) -> float:
         return beta**x
 
     for beta_inc in _config.config["exp_beta_increments"]:
@@ -40,7 +39,7 @@ def _apply_exponential_scoring(data: pd.Series) -> Tuple[pd.Series, int]:
         beta_iter = np.arange(beta_bounds[0], beta_bounds[1], beta_inc)
 
         # Compute the score for all (x, beta) in (data, beta_inc)
-        score_mesh = exponential(*np.meshgrid(data, beta_inc))
+        score_mesh = np.vectorize(exponential)(*np.meshgrid(data, beta_inc))
 
         # Compute the tuning metric for all beta in beta_inc
         metric_array = [tuning_metric(score_mesh[:][i]) for i in range(len(beta_iter))]
@@ -62,21 +61,21 @@ def _apply_exponential_scoring(data: pd.Series) -> Tuple[pd.Series, int]:
         # Prepare the next iteration with a finer precision
         beta_bounds = (beta_opt - beta_inc, beta_opt + 2 * beta_inc)
 
-    def _exponential(x: TT) -> TT:
+    def _exponential(x: float) -> float:
         return exponential(x, beta_opt)
 
     return data.apply(_exponential), convergence_flag
 
 
-def _apply_cubic_scoring(data: pd.Series) -> Tuple[pd.Series, int]:
+def _apply_cubic_scoring(data: Series) -> Tuple[Series, int]:
     return data.apply(_config._cubic_scoring), 0
 
 
-def _apply_linear_scoring(data: pd.Series) -> Tuple[pd.Series, int]:
+def _apply_linear_scoring(data: Series) -> Tuple[Series, int]:
     return data.apply(_config._linear_scoring), 0
 
 
-def compute_leaf_scores(data: pd.Series, metric: Metric) -> Tuple[pd.Series, int]:
+def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
     if not _config.ready:
         log.info("Auto-run `mytree.score.configure()`...")
         configure()
@@ -84,6 +83,7 @@ def compute_leaf_scores(data: pd.Series, metric: Metric) -> Tuple[pd.Series, int
     # 0. Data validity check
     if not (data.apply(metric.valid_data)).all():
         raise ValueError("Invalide data ({data}) for metric `{metric.name}`")
+    _data = data.copy()
 
     # 1. Standardization: x -> X
     """
@@ -92,7 +92,7 @@ def compute_leaf_scores(data: pd.Series, metric: Metric) -> Tuple[pd.Series, int
     - X increases with performance
     - 0 corresponds to the ideal value
     """
-    _data = metric.transform(data)
+    _data = _data.apply(metric.transform)
 
     # 2. Apply tolerance (delta) and scale factor (sigma)
     """

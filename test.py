@@ -12,10 +12,11 @@ logging.basicConfig(
 ## 1. Construct the aggregation tree
 # tree = mytree.dir_to_tree('tree')
 tree = mytree.file_to_tree("aggregation_tree.sh", node_type=mytree.WeightedNode)
+# tree = mytree.file_to_tree("full_aggregation_tree.sh", node_type=mytree.WeightedNode)
 
 
 ## 1.bis Check
-# tree.hshow()
+tree.hshow()
 
 
 ## 2. Assign weights
@@ -45,6 +46,8 @@ for leaf in tree.leaves:
             sd = 0.3
         elif mytree.match_path(leaf, "*JJA*"):
             sd = 0.5
+        else:
+            sd = 0.2
         leaf.data = mytree.random_statistics("CC", sd=sd)
         leaf.data_type = "CC"
     elif mytree.match_path(leaf, "*NSD"):
@@ -52,6 +55,8 @@ for leaf in tree.leaves:
             sd = 0.3
         elif mytree.match_path(leaf, "*JJA*"):
             sd = 0.5
+        else:
+            sd = 0.2
         leaf.data = mytree.random_statistics("NSD", sd=sd)
         leaf.data_type = "NSD"
     elif mytree.match_path(leaf, "*MB"):
@@ -59,6 +64,8 @@ for leaf in tree.leaves:
             sd = 15
         elif mytree.match_path(leaf, "*JJA*"):
             sd = 10
+        else:
+            sd = 3
         leaf.data = mytree.random_statistics("MB", sd=sd)
         leaf.data_type = "MB"
 
