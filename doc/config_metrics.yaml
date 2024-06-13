@@ -1,0 +1,27 @@
+# Configuration file
+config:
+  profile: cubic                       # `exponential`, `cubic` or `linear`
+  tolerance_parameter: 0               # float between 0 and 1 (excluding 1)
+  cubic_steepness: 50                  # float between 0 and 100
+  exp_beta_bounds: [1, 30]             # [min, max] float bounds for beta tuning (>= 1)
+  exp_beta_increments: [1, 0.1, 0.01]  # list of floats (decreasing increments for beta tuning)
+  exp_tuning_metric: "lambda score: np.std(score)"  # chosen metric for tuning beta (use `np` for `numpy`)
+  exp_metric_target: "lambda metric: max(metric)"   # target for the metric above
+
+metrics:
+  NSD:
+    bounds: [0, null]  # [min, max] float bounds for the metric (use `null` if unbounded)
+    transform: "lambda x: -abs(x - 1)"  # transformation function
+                                        # the result must:
+                                        #   - be negative
+                                        #   - increase with performance
+                                        #   - be ideal at 0
+  CC:
+    bounds: [-1, 1]
+    transform: "lambda x: x - 1"
+  MB:
+    bounds: [null, null]
+    transform: "lambda x: -abs(x)"
+  RMSE:
+    bounds: [0, null]
+    transform: "lambda x: -abs(x)"

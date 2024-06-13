@@ -1,4 +1,7 @@
+import logging
 from typing import Callable, Tuple, Optional, Any
+
+log = logging.getLogger(__name__)
 
 
 class Metric:
@@ -10,6 +13,10 @@ class Metric:
     ):
         self.name = name
 
+        if len(bounds) != 2:
+            raise ValueError(
+                f"Provided `bounds` ({bounds}) for metric `{name}` is not a pair."
+            )
         if None not in bounds:
             assert bounds[0] is not None
             assert bounds[1] is not None
@@ -22,14 +29,22 @@ class Metric:
         self.transform: Callable[[float], float]
         # Determine if transform is a string or a callable
         if isinstance(transform, str):
+            import numpy as np
+
             # Evaluate the string safely to get the callable
-            self.transform = eval(transform)
+            try:
+                self.transform = eval(transform)
+            except:
+                log.error(f"{transform} for the metric `{name}`'s `transform` does not have correct syntax.")
+                raise ValueError(
+                    f"Provided `transform` ({transform}) for metric `{name}` inconsistent. See `logging` errors."
+                )
         elif callable(transform):
             # If it's already a callable, store it directly
             self.transform = transform
         else:
             raise ValueError(
-                f"Invalid type for provided `transform` ({transform}) for metric `{name}`: Must be a lambda string or a callable function."
+                f"Invalid type for provided `transform` ({transform}) for metric `{name}` (must be a lambda string or a callable function)."
             )
 
     def valid_data(self, data: float) -> bool:

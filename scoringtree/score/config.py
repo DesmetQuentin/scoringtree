@@ -32,6 +32,10 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                 )
 
         elif key == "exp_beta_bounds":
+            if len(value) != 2:
+                raise ValueError(
+                    f"Provided `{key}` ({value}) is not a pair."
+                )
             if value[1] <= value[0]:
                 raise ValueError(
                     f"Provided `{key}` ({value}) inconsistent (lower bound is needed first)."
@@ -42,11 +46,28 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                 )
 
         elif key == "exp_beta_increments":
+            if len(value) == 0:
+                raise ValueError(
+                    f"Provided `{key}` ({value}) is empty."
+                )
             if len(value) > 1 and not all(
                 value[i] < value[i - 1] for i in range(1, len(value))
             ):
                 raise ValueError(
                     f"Provided `{key}` ({value}) inconsistent (must be in decreasing order)."
+                )
+            if any(v < 0 for v in value):
+                raise ValueError(
+                    f"Provided `{key}` ({value}) out of range (must be strictly positive)."
+                )
+
+        elif key in {"exp_metric_target", "exp_tuning_metric"}:
+            try:
+                eval(value)
+            except:
+                log.error(f"{value} for `{key}` does not have correct syntax.")
+                raise ValueError(
+                    f"Provided `{key}` ({value}) inconsistent. See `logging` errors."
                 )
 
 
@@ -80,10 +101,20 @@ class ScoreConfig:
             ),
         }
 
-        self._cubic_scoring: Callable[[float], float]  # = lambda x: x
-        self._linear_scoring: Callable[[float], float]  # = lambda x: x
+        self._cubic_scoring: Callable[[float], float]
+        self._linear_scoring: Callable[[float], float]
+        self._tuning_metric: Callable[[float], float]
+        self._metric_target: Callable[[float], float]
 
-        self.ready: bool = False
+        self._is_ready: bool = False
+
+    @property
+    def is_ready(self) -> bool:
+        return self._is_ready
+
+    def set_ready(self) -> None:
+        # Maybe some checks?
+        self._is_ready = True
 
     def _check_compatibility(self) -> None:
         # Compatibility checking
@@ -98,7 +129,7 @@ class ScoreConfig:
             )
             log.error("(first increment must be greater than the range)")
             raise ValueError(
-                "Incompatible `exp_beta_increments` and `exp_beta_bounds`. See log errors."
+                "Incompatible `exp_beta_increments` and `exp_beta_bounds`. See `logging` errors."
             )
 
     def update_from_dict(
@@ -138,6 +169,11 @@ class ScoreConfig:
             config=config, metrics=metrics, check_compatibility=check_compatibility
         )
 
+    def _configure_exponential_scoring(self) -> None:
+
+        self._tuning_metric = eval(self.config['exp_tuning_metric'])
+        self._metric_target = eval(self.config['exp_metric_target'])
+
     def _configure_cubic_scoring(self) -> None:
 
         # Actual steepness ranges between -50 and 100
@@ -175,7 +211,9 @@ class ScoreConfig:
         self._linear_scoring = linear_scoring
 
     def configure_scoring_profiles(self) -> None:
-        if self.config["profile"] == "cubic":
+        if self.config["profile"] == "exponential":
+            self._configure_exponential_scoring()
+        elif self.config["profile"] == "cubic":
             self._configure_cubic_scoring()
         elif self.config["profile"] == "linear":
             self._configure_linear_scoring()

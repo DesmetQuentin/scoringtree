@@ -17,7 +17,7 @@ from .tree import (
     find_leaves_match_path,
 )
 from .score import (
-    configure as configure_score,
+    configure as configure_scoring,
     compute_leaf_scores,
     compute_scores,
 )

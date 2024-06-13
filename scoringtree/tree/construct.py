@@ -51,8 +51,6 @@ def list_to_tree(
     if expand:
         paths = sum([list(braceexpand(path)) for path in paths], [])
 
-    print(paths)
-
     return bigtree_list_to_tree(
         paths,
         sep=sep,
@@ -94,8 +92,6 @@ def _read_tree_file(file_name: str) -> str:
     for quote, text, quote_end in quoted_texts:
         # cleaned_text = cleaned_text.replace(placeholder, f"{quote}{text}{quote_end}", 1)
         cleaned_text = cleaned_text.replace(placeholder, text, 1)
-
-    print(cleaned_text)
 
     return cleaned_text
 

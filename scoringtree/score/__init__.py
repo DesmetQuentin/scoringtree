@@ -18,7 +18,7 @@ def configure(
     _config.update_from_dict(config=config, metrics=metrics)
     # Run configuration-dependent initializations
     _config.configure_scoring_profiles()
-    _config.ready = True
+    _config.set_ready()
 
 
 from .score import (

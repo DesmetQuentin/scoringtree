@@ -27,8 +27,6 @@ def _apply_delta_sigma(data: Series) -> Series:
 
 def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
     beta_bounds = _config.config["exp_beta_bounds"]
-    tuning_metric = _config.config["exp_tuning_metric"]
-    metric_target = _config.config["exp_metric_target"]
     convergence_flag: int = 0
 
     def exponential(x: float, beta: float) -> float:
@@ -36,16 +34,16 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
 
     for beta_inc in _config.config["exp_beta_increments"]:
 
-        beta_iter = np.arange(beta_bounds[0], beta_bounds[1], beta_inc)
+        beta_iter = np.arange(beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc)
 
         # Compute the score for all (x, beta) in (data, beta_inc)
-        score_mesh = np.vectorize(exponential)(*np.meshgrid(data, beta_inc))
+        score_mesh = np.vectorize(exponential)(data, np.array([[b] for b in beta_iter]))
 
         # Compute the tuning metric for all beta in beta_inc
-        metric_array = [tuning_metric(score_mesh[:][i]) for i in range(len(beta_iter))]
+        metric_array = [_config._tuning_metric(score_mesh[i]) for i in range(len(beta_iter))]
 
         # Compute the target for this metric
-        target = metric_target(metric_array)
+        target = _config._metric_target(metric_array)
 
         # Find the location of the target
         beta_opt_i = np.where(metric_array == target)[0]
@@ -59,7 +57,7 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
             break
 
         # Prepare the next iteration with a finer precision
-        beta_bounds = (beta_opt - beta_inc, beta_opt + 2 * beta_inc)
+        beta_bounds = (beta_opt - beta_inc, beta_opt + beta_inc)
 
     def _exponential(x: float) -> float:
         return exponential(x, beta_opt)
@@ -76,8 +74,8 @@ def _apply_linear_scoring(data: Series) -> Tuple[Series, int]:
 
 
 def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
-    if not _config.ready:
-        log.info("Auto-run `mytree.score.configure()`...")
+    if not _config.is_ready:
+        log.info("Auto-run `scoringtree.configure_score()`...")
         configure()
 
     # 0. Data validity check
@@ -120,12 +118,12 @@ def _check_leaf_score_exit(flag: int, name: str) -> None:
             "Possible causes can be a beta range too narrow (see `exp_beta_bounds`),"
         )
         log.error("or a tolerance delta too large (see `tolerance_parameter`).")
-        raise RuntimeError("Beta iterations did not converge. See log errors.")
+        raise RuntimeError("Beta iterations did not converge. See `logging` errors.")
 
 
 def compute_scores(root: T) -> T:
-    if not _config.ready:
-        log.info("Auto-run `mytree.score.configure()`...")
+    if not _config.is_ready:
+        log.info("Auto-run `scoringtree.configure_score()`...")
         configure()
     _root = root.copy()
     _root.empty_data()
