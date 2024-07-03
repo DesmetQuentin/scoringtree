@@ -10,7 +10,8 @@ def random_statistics(metric: str, sd: Optional[float], m: int = 10) -> Series:
     """Generates random statistics for a specified metric.
 
     Args:
-        metric: The metric to generate statistics for (one of "MB", "CC", or "NSD").
+        metric: The metric to generate statistics for
+                (one of "MB", "CC", or "NSD").
         sd: The standard deviation to use for the random generation (optional).
         m: The number of samples to generate. Defaults to 10.
 

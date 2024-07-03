@@ -11,7 +11,8 @@ T = TypeVar("T", bound="WeightedNode")
 
 
 class WeightedNode(Node):
-    """Represents a node in a tree with additional weight and data attributes."""
+    """Represents a node in a tree with additional weight
+       and data attributes."""
 
     def __init__(
         self,
@@ -31,7 +32,8 @@ class WeightedNode(Node):
             weight: The weight of the node.
             data: Associated data with the node.
             data_type: The type of the associated data.
-            **kwargs: Additional keyword arguments to pass to the parent Node class.
+            **kwargs: Additional keyword arguments
+                to pass to the parent Node class.
         """
         super().__init__(name=name, sep=sep, **kwargs)
         self._weight = weight
@@ -66,10 +68,12 @@ class WeightedNode(Node):
 
     @weight.setter
     def weight(self, new_weight: float) -> None:
-        """Sets the weight of the node, ensuring it's positive and updating related properties."""
+        """Sets the weight of the node, ensuring it's positive
+           and updating related properties."""
         if new_weight <= 0:
             raise ValueError(
-                f"Weights must be strictly positive. Provided {new_weight} for node {self.path_name}."
+                f"Weights must be strictly positive. Provided {new_weight} " +
+                f"for node {self.path_name}."
             )
         self._shut_down_siblings()
         self._weight = new_weight
@@ -97,10 +101,12 @@ class WeightedNode(Node):
         """Updates the relative weights of the node and its siblings."""
         if not user_request and not self.is_root:
             log.info(
-                f"Relative weights are not ready for the siblings of {self.path_name}."
+                "Relative weights are not ready for the siblings of " +
+                f"{self.path_name}."
             )
             log.info(
-                "Have you forgot to use the `compute_rweights()` method on the root node?"
+                "Have you forgot to use the `compute_rweights()` method on" +
+                " the root node?"
             )
             log.info("(Re)compute sibling relative weights...")
 
@@ -111,7 +117,8 @@ class WeightedNode(Node):
             all_siblings = list(self.siblings) + [self]
             n_siblings = len(all_siblings)
             sibling_weights = [
-                sibling.weight for sibling in all_siblings if sibling.weight is not None
+                sibling.weight for sibling in all_siblings
+                if sibling.weight is not None
             ]
             if not sibling_weights:
                 for sibling in all_siblings:
@@ -120,10 +127,13 @@ class WeightedNode(Node):
             else:
                 if len(sibling_weights) != n_siblings:
                     log.error(
-                        f"Provided both `None` and numeral weights among the siblings of {self.path_name}."
+                        "Provided both `None` and numeral weights " +
+                        f"among the siblings of {self.path_name}."
                     )
                     log.error("Cannot compute relative weights.")
-                    raise ValueError("Incompatible weights: `None` and numbers.")
+                    raise ValueError(
+                        "Incompatible weights: `None` and numbers."
+                    )
 
                 weight_total = sum(sibling_weights)
 
@@ -140,14 +150,16 @@ class WeightedNode(Node):
 
     @property
     def compound_weight(self) -> float:
-        """Gets the compound weight of the node, considering its ancestors' weights."""
+        """Gets the compound weight of the node,
+           considering its ancestors' weights."""
         compound_weight = self.rweight
         for node in self.ancestors:
             compound_weight *= node.rweight
         return compound_weight
 
     def show(self, **kwargs: Any) -> None:
-        """Prints tree to console, takes in same keyword arguments as `print_tree` function."""
+        """Prints tree to console, takes in same keyword arguments
+           as `print_tree` function."""
         from .export import print_tree
 
         print_tree(self, **kwargs)
@@ -162,12 +174,14 @@ class WeightedNode(Node):
         """Aggregates data from child nodes based on their weights."""
         if self.children is None:
             log.warning(
-                f"{self.path_name} do not have childen. Can't aggregate nothing. Data let unchanged."
+                f"{self.path_name} do not have childen. " +
+                "Can't aggregate nothing. Data let unchanged."
             )
             return
 
         if all(
-            child.data_type == self.children[0].data_type for child in self.children
+            child.data_type == self.children[0].data_type
+            for child in self.children
         ):
             self.data_type = f"{self.children[0].data_type} aggregation"
         else:
@@ -175,10 +189,13 @@ class WeightedNode(Node):
                 child.name: child.data_type for child in self.children
             }
             log.warning(
-                f"Aggregating data with different `data_type` for {self.path_name}."
+                "Aggregating data with different `data_type`" +
+                f" for {self.path_name}."
             )
             log.warning(f"Children data types: {children_data_types}")
-            self.data_type = f"Aggregation from {tuple(children_data_types.values())}"
+            self.data_type = (
+                f"Aggregation from {tuple(children_data_types.values())}"
+            )
 
         self.data = sum(child.data * child.rweight for child in self.children)
 

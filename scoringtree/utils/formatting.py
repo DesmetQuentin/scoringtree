@@ -5,13 +5,16 @@ def format_weight(value: float) -> str:
     """
     Formats a float value into a string based on its decimal precision.
 
-    This function dynamically adjusts the number of decimal places in the output string depending on the magnitude of the decimal part of the input float.
+    This function dynamically adjusts the number of decimal places in the
+    output string depending on the magnitude of the decimal part of the input
+    float.
 
     Args:
         value: The float value to be formatted.
 
     Returns:
-        A string representation of the input float with appropriate decimal formatting.
+        A string representation of the input float with appropriate decimal
+        formatting.
 
     Examples:
         >>> format_weight(3.0)
