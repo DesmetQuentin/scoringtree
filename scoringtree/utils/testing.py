@@ -7,16 +7,20 @@ __all__ = ["random_statistics"]
 
 
 def random_statistics(metric: str, sd: Optional[float], m: int = 10) -> Series:
-    """
-    Generate an ensemble of random values representing a selected metric.
+    """Generates random statistics for a specified metric.
 
-    Parameters:
-    metric (str): The metric to generate. Must be one of {'MB', 'CC', 'NSD'}.
-    m (int): The number of members in the ensemble.
+    Args:
+        metric: The metric to generate statistics for (one of "MB", "CC", or "NSD").
+        sd: The standard deviation to use for the random generation (optional).
+        m: The number of samples to generate. Defaults to 10.
 
     Returns:
-    Series: A pandas Series indexed with "member 1", "member 2", ..., "member n".
+        A pandas Series containing the generated random statistics.
+
+    Raises:
+        ValueError: If the metric is not one of "MB", "CC", or "NSD".
     """
+
     if metric not in {"MB", "CC", "NSD"}:
         raise ValueError("Metric must be one of {'MB', 'CC', 'NSD'}")
 

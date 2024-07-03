@@ -11,6 +11,7 @@ T = TypeVar("T", bound="WeightedNode")
 
 
 class WeightedNode(Node):
+    """Represents a node in a tree with additional weight and data attributes."""
 
     def __init__(
         self,
@@ -21,6 +22,17 @@ class WeightedNode(Node):
         data_type: Optional[str] = None,
         **kwargs: Any,
     ):
+        """
+        Initializes a WeightedNode.
+
+        Args:
+            name: The name of the node.
+            sep: The separator used in path names.
+            weight: The weight of the node.
+            data: Associated data with the node.
+            data_type: The type of the associated data.
+            **kwargs: Additional keyword arguments to pass to the parent Node class.
+        """
         super().__init__(name=name, sep=sep, **kwargs)
         self._weight = weight
         self.data = data
@@ -30,6 +42,7 @@ class WeightedNode(Node):
         self._rweight_ready: bool = False
 
     def __str__(self):
+        """Provides a string representation of the WeightedNode."""
         class_name = self.__class__.__name__
         node_dict = self.describe(exclude_prefix="_")
         node_description = ", ".join(
@@ -48,10 +61,12 @@ class WeightedNode(Node):
 
     @property
     def weight(self) -> Optional[float]:
+        """Gets the weight of the node."""
         return self._weight
 
     @weight.setter
     def weight(self, new_weight: float) -> None:
+        """Sets the weight of the node, ensuring it's positive and updating related properties."""
         if new_weight <= 0:
             raise ValueError(
                 f"Weights must be strictly positive. Provided {new_weight} for node {self.path_name}."
@@ -61,6 +76,7 @@ class WeightedNode(Node):
 
     @property
     def rweight(self) -> float:
+        """Gets the relative weight of the node within its sibling group."""
         if not self._rweight_ready:
             self._update_sibling_rweights()
         assert self.__rweight is not None
@@ -68,14 +84,17 @@ class WeightedNode(Node):
 
     @property
     def _rweight(self) -> float:
+        """Internal property for the relative weight."""
         return self.rweight
 
     @_rweight.setter
     def _rweight(self, new_rweight: float) -> None:
+        """Internal setter for the relative weight."""
         self.__rweight = new_rweight
         self._rweight_ready = True
 
     def _update_sibling_rweights(self, user_request: bool = False) -> None:
+        """Updates the relative weights of the node and its siblings."""
         if not user_request and not self.is_root:
             log.info(
                 f"Relative weights are not ready for the siblings of {self.path_name}."
@@ -114,29 +133,33 @@ class WeightedNode(Node):
                     sibling._rweight = sibling.weight / weight_total
 
     def compute_rweights(self) -> None:
+        """Computes the relative weights for all nodes in the tree."""
         for node in preorder_iter(self):
             if not node._rweight_ready:
                 node._update_sibling_rweights(user_request=True)
 
     @property
     def compound_weight(self) -> float:
+        """Gets the compound weight of the node, considering its ancestors' weights."""
         compound_weight = self.rweight
         for node in self.ancestors:
             compound_weight *= node.rweight
         return compound_weight
 
     def show(self, **kwargs: Any) -> None:
-        """Print tree to console, takes in same keyword arguments as `print_tree` function"""
+        """Prints tree to console, takes in same keyword arguments as `print_tree` function."""
         from .export import print_tree
 
         print_tree(self, **kwargs)
 
     def empty_data(self) -> None:
+        """Clears the data and data type for all nodes in the tree."""
         for node in preorder_iter(self):
             node.data_type = None
             node.data = None
 
     def aggregate_children_data(self) -> None:
+        """Aggregates data from child nodes based on their weights."""
         if self.children is None:
             log.warning(
                 f"{self.path_name} do not have childen. Can't aggregate nothing. Data let unchanged."
@@ -161,21 +184,29 @@ class WeightedNode(Node):
 
     @Node.parent.setter  # type: ignore
     def parent(self, new_parent: T) -> None:
+        """Sets the parent node and updates related properties."""
+        # Resets the relative weight status for the node's current siblings.
         self._shut_down_siblings()
         Node.parent.fset(self, new_parent)  # type: ignore
+        # Resets the relative weight status for the node's new siblings.
         self._shut_down_siblings()
 
     def _shut_down_siblings(self) -> None:
+        """Resets the relative weight status for the node's siblings."""
         for sibling in self.siblings:
             sibling._rweight_ready = False
         self._rweight_ready = False
 
     @Node.children.setter  # type: ignore
     def children(self, new_children: T) -> None:
+        """Sets the children nodes and updates related properties."""
+        # Resets the relative weight status for the node's current children.
         self._shut_down_children()
         Node.children.fset(self, new_children)  # type: ignore
+        # Resets the relative weight status for the node's new children.
         self._shut_down_children()
 
     def _shut_down_children(self) -> None:
+        """Resets the relative weight status for the node's children."""
         for child in self.children:
             child._rweight_ready = False

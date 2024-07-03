@@ -71,7 +71,7 @@ for leaf in tree.leaves:
 
 
 ## 4. Configure and compute the scores
-#stree.configure_scoring("config_metrics.yaml")
+# stree.configure_scoring("config_metrics.yaml")
 stree.configure_scoring()
 
 tree_scores = stree.compute_scores(tree)

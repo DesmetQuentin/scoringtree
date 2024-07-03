@@ -25,7 +25,9 @@ def print_tree(
     style: str = "const",
     custom_style: Iterable[str] = [],
 ) -> None:
-    """Print tree to console, starting from `tree`.
+    """Adapted from `bigtree`'s `print_tree` function.
+
+    Prints tree to console, starting from `tree`.
 
     - Able to select which node to print from, resulting in a subtree, using `node_name_or_path`
     - Able to customize for maximum depth to print, using `max_depth`
@@ -135,11 +137,10 @@ def print_tree(
         attr_bracket (List[str]): open and close bracket for `all_attrs` or `attr_list`
         weight_omit (bool): indicator whether to omit showing of weights, defaults to False
         weight_omit_detail (bool): indicator whether to omit showing of original weights, defaults to False
-        weight_signs (List[str]): connection, open and close signs for weights
+        weight_signs (List[str]): connection, open and close signs for weights, defaults to " -> ", "(" and ")"
         style (str): style of print, defaults to const style
         custom_style (Iterable[str]): style of stem, branch and final stem, used when `style` is set to 'custom'
     """
-
     for pre_str, fill_str, _node in yield_tree(
         tree=tree,
         node_name_or_path=node_name_or_path,
