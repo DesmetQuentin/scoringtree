@@ -15,8 +15,7 @@ T = TypeVar("T", bound=Node)
 
 
 def _read_tree_dir(root_path: str) -> List[str]:
-    """Reads a directory structure recursively
-       and returns a list of relative paths.
+    """Reads a directory structure recursively and returns a list of relative paths.
 
     Args:
         root_path (str): The base directory to read (intended to be the root).
@@ -42,10 +41,8 @@ def dir_to_tree(
     """Creates a tree structure from a directory structure.
 
     Args:
-        root_path (str): The base directory to convert into a tree
-                         (intended to be the root).
-        node_type (Type[T]): The type of node to use in the tree.
-                             Defaults to `Node`.
+        root_path (str): The base directory to convert into a tree (intended to be the root).
+        node_type (Type[T]): The type of node to use in the tree. Defaults to `Node`.
 
     Returns:
         T: The root node of the generated tree.
@@ -65,18 +62,14 @@ def list_to_tree(
     expand: bool = True,
     node_type: Type[T] = Node,  # type: ignore[assignment]
 ) -> T:
-    """Creates a tree structure from a list of paths,
-       with optional brace expansion.
+    """Creates a tree structure from a list of paths, with optional brace expansion.
 
     Args:
         paths (List[str]): A list of paths to convert into a tree.
         sep (str): The separator to use in the paths. Defaults to "/".
-        duplicate_name_allowed (bool):
-            Whether to allow duplicate names in the tree. Defaults to True.
-        expand (bool): Whether to expand brace expressions in the paths.
-                       Defaults to True.
-        node_type (Type[T]): The type of node to use in the tree.
-                             Defaults to `Node`.
+        duplicate_name_allowed (bool): Whether to allow duplicate names in the tree. Defaults to True.
+        expand (bool): Whether to expand brace expressions in the paths. Defaults to True.
+        node_type (Type[T]): The type of node to use in the tree. Defaults to `Node`.
 
     Returns:
         T: The root node of the generated tree.
@@ -156,8 +149,7 @@ def file_to_tree(
 
     Args:
         file_name (str): The name of the file to read.
-        node_type (Type[T]): The type of node to use in the tree.
-                             Defaults to `Node`.
+        node_type (Type[T]): The type of node to use in the tree. Defaults to `Node`.
 
     Returns:
         T: The root node of the generated tree.

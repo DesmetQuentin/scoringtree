@@ -13,8 +13,7 @@ def format_weight(value: float) -> str:
         value: The float value to be formatted.
 
     Returns:
-        A string representation of the input float with appropriate decimal
-        formatting.
+        A string representation of the input float with appropriate decimal formatting.
 
     Examples:
         >>> format_weight(3.0)

@@ -18,44 +18,34 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
     calculations.
 
     Args:
-        config (Dict[str, Any], optional): A dictionary containing the
-            configuration parameters. Defaults to an empty dictionary.
+        config (Dict[str, Any], optional): A dictionary containing the configuration parameters. Defaults to an empty dictionary.
 
     Raises:
         ValueError: If any of the following conditions are met:
-            - The 'profile' parameter is not one of "exponential", "cubic",
-                or "linear".
-            - The 'cubic_steepness' parameter is not between 0 and 100
-                (inclusive).
-            - The 'tolerance_parameter' parameter is not between 0 and 1
-                (exclusive for 1).
-            - The 'exp_beta_bounds' parameter is not a pair of values or the
-                lower bound is not strictly less than the upper bound.
-            - The 'exp_beta_increments' parameter is an empty list, contains
-                negative values, or is not in decreasing order.
-            - The 'exp_metric_target' or 'exp_tuning_metric' parameters
-                cannot be evaluated as valid Python expressions.
+            - The 'profile' parameter is not one of "exponential", "cubic", or "linear".
+            - The 'cubic_steepness' parameter is not between 0 and 100 (inclusive).
+            - The 'tolerance_parameter' parameter is not between 0 and 1 (exclusive for 1).
+            - The 'exp_beta_bounds' parameter is not a pair of values or the lower bound is not strictly less than the upper bound.
+            - The 'exp_beta_increments' parameter is an empty list, contains negative values, or is not in decreasing order.
+            - The 'exp_metric_target' or 'exp_tuning_metric' parameters cannot be evaluated as valid Python expressions.
     """
     for key, value in config.items():
         if key == "profile":
             if value not in {"exponential", "cubic", "linear"}:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) not in " +
-                    "{tuple(['exponential', 'cubic', 'linear'])}."
+                    f"Provided `{key}` ({value}) not in {tuple(['exponential', 'cubic', 'linear'])}."
                 )
 
         elif key == "cubic_steepness":
             if value < 0 or value > 100:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range " +
-                    "(must range between 0 and 100)."
+                    f"Provided `{key}` ({value}) out of range (must range between 0 and 100)."
                 )
 
         elif key == "tolerance_parameter":
             if value < 0 or value >= 1:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range " +
-                    "(must range between 0 and 1, excluding 1)."
+                    f"Provided `{key}` ({value}) out of range (must range between 0 and 1, excluding 1)."
                 )
 
         elif key == "exp_beta_bounds":
@@ -63,13 +53,11 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                 raise ValueError(f"Provided `{key}` ({value}) is not a pair.")
             if value[1] <= value[0]:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) inconsistent " +
-                    "(lower bound is needed first)."
+                    f"Provided `{key}` ({value}) inconsistent (lower bound is needed first)."
                 )
             if value[0] < 1 or value[1] < 1:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range " +
-                    "(bounds must be greater than 1)."
+                    f"Provided `{key}` ({value}) out of range (bounds must be greater than 1)."
                 )
 
         elif key == "exp_beta_increments":
@@ -79,26 +67,20 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                 value[i] < value[i - 1] for i in range(1, len(value))
             ):
                 raise ValueError(
-                    f"Provided `{key}` ({value}) inconsistent " +
-                    "(must be in decreasing order)."
+                    f"Provided `{key}` ({value}) inconsistent (must be in decreasing order)."
                 )
             if any(v < 0 for v in value):
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range " +
-                    "(must be strictly positive)."
+                    f"Provided `{key}` ({value}) out of range (must be strictly positive)."
                 )
 
         elif key in {"exp_metric_target", "exp_tuning_metric"}:
             try:
                 eval(value)
             except (NameError, SyntaxError) as e:
-                log.error(
-                    f"Error evaluating `{value}` for `{key}`:"
-                )
+                log.error(f"Error evaluating `{value}` for `{key}`:")
                 log.error(str(e))
-                raise ValueError(
-                    f"Provided `{key}` ({value}) has incorrect syntax"
-                )
+                raise ValueError(f"Provided `{key}` ({value}) has incorrect syntax")
 
 
 class ScoreConfig:
@@ -117,22 +99,13 @@ class ScoreConfig:
         """Initializes a ScoreConfig object.
 
         Class attributes:
-            config (Dict[str, Any]): Configuration parameters
-                for scoring profiles.
-            metrics (Dict[str, Metric]): Collection of metrics
-                for evaluation.
-            _cubic_scoring (Callable[[float], float]):
-                Cubic scoring function (initialized after configuration).
-            _linear_scoring (Callable[[float], float]):
-                Linear scoring function (initialized after configuration).
-            _tuning_metric (Callable[[float], float]):
-                Tuning metric function for exponential profile
-                (initialized after configuration).
-            _metric_target (Callable[[float], float]):
-                Target function for exponential profile
-                (initialized after configuration).
-            _is_ready (bool): Flag indicating if the configuration
-                is ready for use.
+            config (Dict[str, Any]): Configuration parameters for scoring profiles.
+            metrics (Dict[str, Metric]): Collection of metrics for evaluation.
+            _cubic_scoring (Callable[[float], float]): Cubic scoring function (initialized after configuration).
+            _linear_scoring (Callable[[float], float]): Linear scoring function (initialized after configuration).
+            _tuning_metric (Callable[[float], float]): Tuning metric function for exponential profile (initialized after configuration).
+            _metric_target (Callable[[float], float]): Target function for exponential profile (initialized after configuration).
+            _is_ready (bool): Flag indicating if the configuration is ready for use.
         """
         self.metrics: Dict[str, Metric] = {
             "NSD": Metric(
@@ -161,8 +134,7 @@ class ScoreConfig:
 
     @property
     def is_ready(self) -> bool:
-        """Indicates whether the ScoreConfig is
-           fully configured and ready for use."""
+        """Indicates whether the ScoreConfig is fully configured and ready for use."""
         return self._is_ready
 
     def set_ready(self) -> None:
@@ -171,29 +143,23 @@ class ScoreConfig:
         self._is_ready = True
 
     def _check_compatibility(self) -> None:
-        """Verifies compatibility between
-           'exp_beta_increments' and 'exp_beta_bounds'.
+        """Verifies compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
 
         Raises:
-            ValueError: If the parameters are incompatible
-                        (first increment larger than the range).
+            ValueError: If the parameters are incompatible (first increment larger than the range).
         """
         if self.config["exp_beta_increments"][0] > (
-            self.config["exp_beta_bounds"][1] -
-            self.config["exp_beta_bounds"][0]
+            self.config["exp_beta_bounds"][1] - self.config["exp_beta_bounds"][0]
         ):
             log.error(
-                "Provided `exp_beta_increments`" +
-                f"({self.config['exp_beta_increments']})"
+                f"Provided `exp_beta_increments` ({self.config['exp_beta_increments']})"
             )
             log.error(
-                f"and `exp_beta_bounds` ({self.config['exp_beta_bounds']})" +
-                " are incompatible"
+                f"and `exp_beta_bounds` ({self.config['exp_beta_bounds']}) are incompatible"
             )
             log.error("(first increment must be smaller than the range)")
             raise ValueError(
-                "Incompatible `exp_beta_increments` and `exp_beta_bounds`." +
-                " See `logging` errors."
+                "Incompatible `exp_beta_increments` and `exp_beta_bounds`. See `logging` errors."
             )
 
     def update_from_dict(
@@ -207,8 +173,7 @@ class ScoreConfig:
         Args:
             config (Dict[str, Any]): Configuration parameters to update.
             metrics (Dict[str, Any]): Metric definitions to update.
-            check_compatibility (bool): Whether to check compatibility
-                between 'exp_beta_increments' and 'exp_beta_bounds'.
+            check_compatibility (bool): Whether to check compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
         """
         _check_config_validity(config)
         self.config.update(config)
@@ -216,10 +181,7 @@ class ScoreConfig:
         if check_compatibility:
             self._check_compatibility()
 
-        if (
-            metrics != {} and
-            not isinstance(list(metrics.values())[0], Metric)
-        ):
+        if metrics != {} and not isinstance(list(metrics.values())[0], Metric):
             self.metrics.update(
                 {
                     name: (
@@ -240,16 +202,14 @@ class ScoreConfig:
 
         Args:
             yaml_file (str): Path to the YAML configuration file.
-            check_compatibility (bool): Whether to check compatibility
-                between 'exp_beta_increments' and 'exp_beta_bounds'.
+            check_compatibility (bool): Whether to check compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
         """
         with open(yaml_file, "r") as file:
             data = yaml.safe_load(file)
             config = data.get("config", {})
             metrics = data.get("metrics", {})
         self.update_from_dict(
-            config=config, metrics=metrics,
-            check_compatibility=check_compatibility
+            config=config, metrics=metrics, check_compatibility=check_compatibility
         )
 
     def _configure_exponential_scoring(self) -> None:
@@ -309,8 +269,7 @@ class ScoreConfig:
         self._linear_scoring = linear_scoring
 
     def configure_scoring_profiles(self) -> None:
-        """Configures the appropriate scoring profile
-           based on the 'profile' setting.
+        """Configures the appropriate scoring profile based on the 'profile' setting.
 
         This method initializes the scoring function
         (_cubic_scoring, _linear_scoring, or _exp_scoring)

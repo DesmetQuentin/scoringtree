@@ -29,21 +29,15 @@ def print_tree(
 
     Prints tree to console, starting from `tree`.
 
-    - Able to select which node to print from, resulting in a subtree,
-        using `node_name_or_path`
+    - Able to select which node to print from, resulting in a subtree, using `node_name_or_path`
     - Able to customize for maximum depth to print, using `max_depth`
-    - Able to choose which attributes to show or show all attributes,
-        using `attr_name_filter` and `all_attrs`
+    - Able to choose which attributes to show or show all attributes, using `attr_name_filter` and `all_attrs`
     - Able to omit showing of attributes if it is null, using `attr_omit_null`
-    - Able to customize open and close brackets if attributes are shown,
-        using `attr_bracket`
-    - Able to customize style, to choose from `ansi`, `ascii`, `const`,
-        `const_bold`, `rounded`, `double`, and `custom` style
+    - Able to customize open and close brackets if attributes are shown, using `attr_bracket`
+    - Able to customize style, to choose from `ansi`, `ascii`, `const`, `const_bold`, `rounded`, `double`, and `custom` style
         - Default style is `const` style
-        - If style is set to custom, user can choose their own style for stem,
-            branch and final stem icons
-        - Stem, branch, and final stem symbol should have the same number of
-            characters
+        - If style is set to custom, user can choose their own style for stem, branch and final stem icons
+        - Stem, branch, and final stem symbol should have the same number of characters
 
     Examples:
         **Printing tree**
@@ -135,26 +129,17 @@ def print_tree(
 
     Args:
         tree (Node): tree to print
-        node_name_or_path (str): node to print from, becomes the root node
-                                 of printing
-        max_depth (int): maximum depth of tree to print,
-                         based on `depth` attribute, optional
-        all_attrs (bool): indicator to show all attributes, defaults to False,
-                          overrides `attr_list` and `attr_omit_null`
+        node_name_or_path (str): node to print from, becomes the root node of printing
+        max_depth (int): maximum depth of tree to print, based on `depth` attribute, optional
+        all_attrs (bool): indicator to show all attributes, defaults to False, overrides `attr_list` and `attr_omit_null`
         attr_list (Iterable[str]): list of node attributes to print, optional
-        attr_omit_null (bool): indicator whether to omit showing of null
-                               attributes, defaults to False
-        attr_bracket (List[str]): open and close bracket for `all_attrs` or
-                                  `attr_list`
-        weight_omit (bool): indicator whether to omit showing of weights,
-                            defaults to False
-        weight_omit_detail (bool): indicator whether to omit showing of
-                                   original weights, defaults to False
-        weight_signs (List[str]): connection, open and close signs for
-                                  weights, defaults to " -> ", "(" and ")"
+        attr_omit_null (bool): indicator whether to omit showing of null attributes, defaults to False
+        attr_bracket (List[str]): open and close bracket for `all_attrs` or `attr_list`
+        weight_omit (bool): indicator whether to omit showing of weights, defaults to False
+        weight_omit_detail (bool): indicator whether to omit showing of original weights, defaults to False
+        weight_signs (List[str]): connection, open and close signs for weights, defaults to " -> ", "(" and ")"
         style (str): style of print, defaults to const style
-        custom_style (Iterable[str]): style of stem, branch and final stem,
-                                      used when `style` is set to 'custom'
+        custom_style (Iterable[str]): style of stem, branch and final stem, used when `style` is set to 'custom'
     """
     for pre_str, fill_str, _node in yield_tree(
         tree=tree,
@@ -168,8 +153,7 @@ def print_tree(
         if all_attrs or attr_list:
             if len(attr_bracket) != 2:
                 raise ValueError(
-                    "Expect open and close brackets in `attr_bracket`, " +
-                    f"received {attr_bracket}"
+                    f"Expect open and close brackets in `attr_bracket`, received {attr_bracket}"
                 )
             attr_bracket_open, attr_bracket_close = attr_bracket
             if all_attrs:
@@ -195,16 +179,13 @@ def print_tree(
                     ]
             attr_str = ", ".join(attr_str_list)
             if attr_str:
-                attr_str = (
-                    f" {attr_bracket_open}{attr_str}{attr_bracket_close}"
-                )
+                attr_str = f" {attr_bracket_open}{attr_str}{attr_bracket_close}"
         if weight_omit or _node.weight is None:
             weight_str = ""
         else:
             if len(weight_signs) != 3:
                 raise ValueError(
-                    "Expect arrow, open and close brackets in " +
-                    f"`weight_signs`, received {weight_signs}"
+                    f"Expect arrow, open and close brackets in `weight_signs`, received {weight_signs}"
                 )
             weight_arrow, weight_open, weight_close = weight_signs
             rweight = _node.rweight
@@ -213,8 +194,8 @@ def print_tree(
             else:
                 weight = _node.weight
                 weight_str = (
-                    f"{weight_arrow}{rweight * 100:.0f}% {weight_open}" +
-                    f"weight={format_weight(weight)}{weight_close}"
+                    f"{weight_arrow}{rweight * 100:.0f}% {weight_open}"
+                    + f"weight={format_weight(weight)}{weight_close}"
                 )
         if _node.data is None:
             data_str = ""

@@ -9,10 +9,7 @@ logging.basicConfig(
 
 
 """ 1. Constructs the aggregation tree """
-tree = st.file_to_tree(
-    "aggregation_tree.sh",
-    node_type=st.WeightedNode
-)
+tree = st.file_to_tree("aggregation_tree.sh", node_type=st.WeightedNode)
 
 
 """ 1.bis Check """
@@ -46,8 +43,7 @@ print("")
 
 """ 3. Loops over the leaves and:
   - Set leaf.data with your evaluation metrics' results in a pandas Series
-  - Set leaf.data_type with a metric str among those defined in metrics.yaml
-    (add yours if needed)
+  - Set leaf.data_type with a metric str among those defined in metrics.yaml (add yours if needed)
 """
 for leaf in tree.leaves:
     if st.match_path(leaf, "*CC"):

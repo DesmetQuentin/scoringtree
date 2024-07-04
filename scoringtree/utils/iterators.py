@@ -8,8 +8,7 @@ T = TypeVar("T", bound=BaseNode)
 
 
 def alongdepth_iter(node: T, depth: int = 2) -> Iterable[T]:
-    """Iterates over nodes at a specific depth in a tree
-       using pre-order traversal.
+    """Iterates over nodes at a specific depth in a tree using pre-order traversal.
 
     This function efficiently traverses a tree in pre-order and yields only
     the nodes that are located at the specified `depth`. It leverages the
@@ -40,6 +39,5 @@ def alongdepth_iter(node: T, depth: int = 2) -> Iterable[T]:
         C
     """
     yield from preorder_iter(
-        node, filter_condition=lambda _node: _node.depth == depth,
-        max_depth=depth
+        node, filter_condition=lambda _node: _node.depth == depth, max_depth=depth
     )
