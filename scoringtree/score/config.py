@@ -283,7 +283,7 @@ class ScoreConfig:
         def cubic_scoring(x: float) -> float:
             return (
                 a * (x - xc) ** 3 + b * (x - xc) ** 2 + c * (x - xc) + d
-                if x > xc
+                if (x - xc) > xc
                 else 0
             )
 
@@ -304,7 +304,7 @@ class ScoreConfig:
         a: float = 0.5 / (-xc)
 
         def linear_scoring(x: float) -> float:
-            return a * (x - xc) + b if x > xc else 0
+            return a * (x - xc) + b if (x - xc) > xc else 0
 
         self._linear_scoring = linear_scoring
 
