@@ -1,7 +1,7 @@
 Final/{
     "Temporal variability"/  # here it is a nice comment
-        {IND,AND}/
-            {CC,NSD} # hey man, modify here!
+        {Region1,Region2}/
+            {CC,NSD} # and another one
     ,
     "Spatial variability"/
         {DJF,JJA}/
@@ -9,7 +9,7 @@ Final/{
     ,
     'Mean value'/{
         "Temporal aspect"/
-            {IND,AND}/
+            {Region1,Region2}/
                 MB
         ,
         "Spatial aspect"/

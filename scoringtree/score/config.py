@@ -104,8 +104,8 @@ class _ScoreConfig:
             metrics (Dict[str, Metric]): Collection of metrics for evaluation.
             _cubic_scoring (Callable[[float], float]): Cubic scoring function (initialized after configuration).
             _linear_scoring (Callable[[float], float]): Linear scoring function (initialized after configuration).
-            _tuning_metric (Callable[[float], float]): Tuning metric function for exponential profile (initialized after configuration).
-            _metric_target (Callable[[float], float]): Target function for exponential profile (initialized after configuration).
+            _tuning_metric (Callable[[Sequence[float]], float]): Tuning metric function for exponential profile (initialized after configuration).
+            _metric_target (Callable[[Sequence[float]], float]): Target function for exponential profile (initialized after configuration).
             _is_ready (bool): Flag indicating if the configuration is ready for use.
         """
         self.metrics: Dict[str, Metric] = {
@@ -128,7 +128,7 @@ class _ScoreConfig:
 
         self._cubic_scoring: Callable[[float], float]
         self._linear_scoring: Callable[[float], float]
-        self._tuning_metric: Callable[[float], float]
+        self._tuning_metric: Callable[[Sequence[float]], float]
         self._metric_target: Callable[[Sequence[float]], float]
 
         self._is_ready: bool = False

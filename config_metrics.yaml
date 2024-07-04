@@ -5,8 +5,8 @@ config:
   cubic_steepness: 50                  # float between 0 and 100
   exp_beta_bounds: [1, 30]             # [min, max] float bounds for beta tuning (>= 1)
   exp_beta_increments: [1, 0.1, 0.01]  # list of floats (decreasing increments for beta tuning)
-  exp_tuning_metric: "lambda score: np.std(score)"  # chosen metric for tuning beta (use `np` for `numpy`)
-  exp_metric_target: "lambda metric: max(metric)"   # target for the metric above
+  exp_tuning_metric: "lambda scores: np.std(scores)"  # (Callable[[Sequence[float]], float]): chosen metric for tuning beta (use `np` for `numpy`)
+  exp_metric_target: "lambda metric_results: max(metric_results)"  # (Callable[[Sequence[float]], float]): target for the metric above
 
 metrics:
   NSD:
@@ -24,4 +24,4 @@ metrics:
     transform: "lambda x: -abs(x)"
   RMSE:
     bounds: [0, null]
-    transform: "lambda x: -abs(x)"
+    transform: "lambda x: -x"
