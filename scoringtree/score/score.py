@@ -45,7 +45,7 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
        returns the scored data and convergence flag.
 
     This function iteratively searches for the optimal beta value for which
-    the tuning metric satisfies a target. It applies an exponential scoring 
+    the tuning metric satisfies a target. It applies an exponential scoring
     function to the data using the optimal beta.
 
     Args:
@@ -253,7 +253,7 @@ def compute_scores(root: T) -> T:
 
     _root = root.copy()
     _root.empty_data()
-    
+
     for _node in postorder_iter(_root):
 
         if _node.is_leaf:
@@ -277,5 +277,5 @@ def compute_scores(root: T) -> T:
         else:
             _node.aggregate_children_data()
             _node.data_type = "Aggregated scores"
-    
+
     return _root
