@@ -163,7 +163,7 @@ def print_tree(
         style=style,
         custom_style=custom_style,
     ):
-        # Get node_str (node name, attributes and weight)
+        # Gets node_str (node name, attributes and weight)
         attr_str = ""
         if all_attrs or attr_list:
             if len(attr_bracket) != 2:

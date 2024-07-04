@@ -274,7 +274,7 @@ class ScoreConfig:
         # Central x
         xc: float = -1
 
-        # Set up the profile
+        # Sets up the profile
         d: float = 0.5
         c: float = (1 - steepness / 100) * 0.5 / (-xc)
         b: float = 0
@@ -299,7 +299,7 @@ class ScoreConfig:
         # Central x
         xc: float = -1
 
-        # Set up the profile
+        # Sets up the profile
         b: float = 0.5
         a: float = 0.5 / (-xc)
 

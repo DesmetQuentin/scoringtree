@@ -106,7 +106,7 @@ def _read_tree_file(file_name: str) -> str:
         str: A preprocessed string representation of the tree structure.
     """
 
-    # Remove comments and join lines
+    # Removes comments and join lines
     def remove_comments(line: str) -> str:
         single_quotes_count = line.count("'")
         double_quotes_count = line.count('"')
@@ -123,17 +123,17 @@ def _read_tree_file(file_name: str) -> str:
     # Pattern to match quoted text (either single or double quotes)
     quoted_text_pattern = re.compile(r'(["\'])(.*?)(\1)')
 
-    # Find all quoted texts and store them in a list
+    # Finds all quoted texts and store them in a list
     quoted_texts = quoted_text_pattern.findall(content)
 
-    # Replace quoted texts with placeholders
+    # Replaces quoted texts with placeholders
     placeholder = "__QUOTE__"
     placeholder_texts = quoted_text_pattern.sub(placeholder, content)
 
-    # Remove all whitespace from the placeholder text
+    # Removes all whitespace from the placeholder text
     cleaned_text = re.sub(r"\s+", "", placeholder_texts)
 
-    # Replace placeholders with the original quoted texts
+    # Replaces placeholders with the original quoted texts
     for quote, text, quote_end in quoted_texts:
         cleaned_text = cleaned_text.replace(placeholder, text, 1)
 

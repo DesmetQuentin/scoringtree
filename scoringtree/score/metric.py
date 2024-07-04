@@ -47,11 +47,11 @@ class Metric:
         self.bounds = bounds
 
         self.transform: Callable[[float], float]
-        # Determine if transform is a string or a callable
+        # Determines if transform is a string or a callable
         if isinstance(transform, str):
             import numpy as np  # needed for evaluation of lambda functions
 
-            # Evaluate the string safely to get the callable
+            # Evaluates the string safely to get the callable
             try:
                 self.transform = eval(transform)
             except (NameError, SyntaxError) as e:
@@ -65,7 +65,7 @@ class Metric:
                     f"`{self.name}` has incorrect syntax."
                 )
         elif callable(transform):
-            # If it's already a callable, store it directly
+            # If it's already a callable, stores it directly
             self.transform = transform
         else:
             raise ValueError(
