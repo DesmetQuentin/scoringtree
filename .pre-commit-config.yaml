@@ -7,10 +7,6 @@ repos:
       - id: debug-statements
       - id: end-of-file-fixer
       - id: trailing-whitespace
-  - repo: https://github.com/commitizen-tools/commitizen
-    rev: v3.27.0
-    hooks:
-      - id: commitizen
   - repo: https://github.com/pycqa/isort
     rev: 5.13.2
     hooks:
