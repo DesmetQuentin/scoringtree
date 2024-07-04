@@ -35,10 +35,10 @@ tree.compute_rweights()
 
 """ 2.ter Check """
 tree.show()
-print(st.contrib_by_names(tree.children[0], ("CC", "NSD", "MB")))
-print(st.contrib_by_names(tree.children[1], ("CC", "NSD", "MB")))
-print(st.contrib_by_names(tree.children[2], ("CC", "NSD", "MB")))
-print(st.contrib_by_depth(tree, depth=3))
+print(f"Under {tree.children[0].name}:", st.contrib_by_names(tree.children[0], ("CC", "NSD", "MB")))
+print(f"Under {tree.children[1].name}:", st.contrib_by_names(tree.children[1], ("CC", "NSD", "MB")))
+print(f"Under {tree.children[2].name}:", st.contrib_by_names(tree.children[2], ("CC", "NSD", "MB")))
+print(f"At depth 3:", st.contrib_by_depth(tree, depth=3))
 print("")
 
 
