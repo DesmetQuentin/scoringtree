@@ -6,8 +6,6 @@ isort
 mypy
 numpy
 pandas
-
-# Development
 pre-commit
 pyyaml
 scipy
