@@ -33,7 +33,7 @@ def print_tree(
     - Able to choose which attributes to show or show all attributes, using 'attr_name_filter' and 'all_attrs'
     - Able to omit showing of attributes if it is null, using 'attr_omit_null'
     - Able to customize open and close brackets if attributes are shown, using 'attr_bracket'
-    - Able to customize style, to choose from str, List[str], or inherit from BasePrintStyle, using 'style'
+    - Able to customize style, to choose from str
 
     For style,
 
@@ -138,8 +138,7 @@ def print_tree(
         weight_omit (bool): indicator whether to omit showing of weights, defaults to False
         weight_omit_detail (bool): indicator whether to omit showing of original weights, defaults to False
         weight_signs (List[str]): connection, open and close signs for weights, defaults to " -> ", "(" and ")"
-        style (str): style of print, defaults to const style
-        custom_style (Iterable[str]): style of stem, branch and final stem, used when 'style' is set to 'custom'
+        style (str): style of print, defaults to "const" style
     """
     for pre_str, fill_str, _node in yield_tree(
         tree=tree,
