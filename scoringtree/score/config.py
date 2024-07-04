@@ -11,11 +11,11 @@ T = TypeVar("T")
 
 
 def _check_config_validity(config: Dict[str, Any] = {}) -> None:
-    """Validates the configuration parameters for scoring metrics.
+    """Validates the configuration parameters for scoring.
 
     This function performs comprehensive checks on a dictionary of
     configuration parameters to ensure their validity for use in scoring
-    metric calculations.
+    calculations.
 
     Args:
         config (Dict[str, Any], optional): A dictionary containing the
@@ -116,7 +116,7 @@ class ScoreConfig:
         }
         """Initializes a ScoreConfig object.
 
-        Attributes:
+        Class attributes:
             config (Dict[str, Any]): Configuration parameters
                 for scoring profiles.
             metrics (Dict[str, Metric]): Collection of metrics
@@ -166,8 +166,7 @@ class ScoreConfig:
         return self._is_ready
 
     def set_ready(self) -> None:
-        """Sets the ScoreConfig as ready,
-           potentially after performing checks."""
+        """Sets the ScoreConfig as ready."""
         # Maybe some checks?
         self._is_ready = True
 
@@ -191,7 +190,7 @@ class ScoreConfig:
                 f"and `exp_beta_bounds` ({self.config['exp_beta_bounds']})" +
                 " are incompatible"
             )
-            log.error("(first increment must be greater than the range)")
+            log.error("(first increment must be smaller than the range)")
             raise ValueError(
                 "Incompatible `exp_beta_increments` and `exp_beta_bounds`." +
                 " See `logging` errors."

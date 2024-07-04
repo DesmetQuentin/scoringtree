@@ -11,7 +11,7 @@ def configure(
     config: Dict[str, Any] = {},
     metrics: Dict[str, Metric] = {},
 ) -> None:
-    """Configures the scoring system for the application.
+    """Configures the scoring system.
 
     This function sets up the scoring configuration by loading parameters from
     a YAML file (if provided), updating the configuration with additional
@@ -29,12 +29,12 @@ def configure(
         ValueError: If there are issues with the configuration parameters or
                     compatibility between them.
     """
-    # Override with parameters provided in `yaml_file`
+    # Overrides with parameters provided in `yaml_file`
     if yaml_file is not None:
         _config.update_from_yaml(yaml_file, check_compatibility=False)
-    # Override with parameters provided in argument + Check compatibility
+    # Overrides with parameters provided in argument + Checks compatibility
     _config.update_from_dict(config=config, metrics=metrics)
-    # Run configuration-dependent initializations
+    # Runs configuration-dependent initializations
     _config.configure_scoring_profiles()
     _config.set_ready()
 

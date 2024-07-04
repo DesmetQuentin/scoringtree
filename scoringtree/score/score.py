@@ -20,18 +20,20 @@ T = TypeVar("T", bound=WeightedNode)
 
 
 def _apply_delta_sigma(data: Series) -> Series:
-    """Applies the delta-sigma transformation to the input data.
+    """Apply tolerance and scale factor to the input data.
 
-    This function transforms the input data by adding a delta value
+    This function transforms the input data by adding a tolerance delta
     (calculated based on the tolerance parameter and maximum data value)
-    and then scaling it by a sigma value
+    and then scaling it by a scale factor sigma
     (calculated based on the mean of the shifted data).
+    - Delta shifts data rightward, towards 0 (ideal value)
+    - Sigma centers the ensemble average around -1
 
     Args:
         data: The input pandas Series to be transformed.
 
     Returns:
-        The transformed pandas Series after applying delta-sigma.
+        The transformed pandas Series after applying the transformation.
     """
     delta = _config.config["tolerance_parameter"] * abs(max(data))
     sigma = 1 / abs((data + delta).mean())
@@ -42,9 +44,9 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
     """Applies exponential scoring to the input data and
        returns the scored data and convergence flag.
 
-    This function iteratively searches for the optimal beta value
-    that minimizes a tuning metric. It applies an exponential scoring function
-    to the data using the optimal beta.
+    This function iteratively searches for the optimal beta value for which
+    the tuning metric satisfies a target. It applies an exponential scoring 
+    function to the data using the optimal beta.
 
     Args:
         data: The input pandas Series to be scored.
@@ -67,24 +69,24 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
             beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc
         )
 
-        # Compute the score for all (x, beta) in (data, beta_inc)
+        # Computes the score for all (x, beta) in (data, beta_inc)
         score_mesh = np.vectorize(exponential)(
             data, np.array([[b] for b in beta_iter])
         )
 
-        # Compute the tuning metric for all beta in beta_inc
+        # Computes the tuning metric for all beta in beta_inc
         metric_array = [
             _config._tuning_metric(score_mesh[i])
             for i in range(len(beta_iter))
         ]
 
-        # Compute the target for this metric
+        # Computes the target for this metric
         target = _config._metric_target(metric_array)
 
-        # Find the location of the target
+        # Finds the location of the target
         beta_opt_i = np.where(metric_array == target)[0]
 
-        # Deduce beta_opt from its location in beta_iter
+        # Deduces beta_opt from its location in beta_iter
         beta_opt = float(beta_iter[beta_opt_i])
 
         # Convergence check
@@ -92,7 +94,7 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
             convergence_flag = 1
             break
 
-        # Prepare the next iteration with a finer precision
+        # Prepares the next iteration with a finer precision
         beta_bounds = (beta_opt - beta_inc, beta_opt + beta_inc)
 
     def _exponential(x: float) -> float:
@@ -142,7 +144,7 @@ def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
 
     1. Checks data validity against the metric's bounds.
     2. Standardizes the data using the metric's transformation function.
-    3. Applies a delta-sigma transformation to the standardized data.
+    3. Applies a tolerance and a scaling factor to the standardized data.
     4. Applies the appropriate scoring profile (exponential, cubic, or linear)
         based on the configuration.
 
@@ -153,7 +155,7 @@ def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
 
     Returns:
         Tuple[Series, int]: A tuple containing:
-            - The Series of computed scores for the leaf node.
+            - The pandas Series of computed scores for the leaf node.
             - An exit flag
                 (0 if successful, 1 if exponential scoring did not converge).
 
@@ -178,14 +180,14 @@ def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
     """
     _data = _data.apply(metric.transform)
 
-    # 2. Apply tolerance (delta) and scale factor (sigma)
+    # 2. Applies tolerance (delta) and scale factor (sigma)
     """
     - Tolerance shifts data rightward, towards 0 (ideal value)
     - Scale factors centers the ensemble average around -1
     """
     _data = _apply_delta_sigma(_data)
 
-    # 3. Apply the chosen scoring profile
+    # 3. Applies the chosen scoring profile
     if _config.config["profile"] == "exponential":
         _data, exit_flag = _apply_exponential_scoring(_data)
     elif _config.config["profile"] == "cubic":
@@ -248,9 +250,12 @@ def compute_scores(root: T) -> T:
     if not _config.is_ready:
         log.info("Auto-run `scoringtree.configure_score()`...")
         configure()
+
     _root = root.copy()
     _root.empty_data()
+    
     for _node in postorder_iter(_root):
+
         if _node.is_leaf:
             node = find_full_path(root, _node.path_name)
             if node.data is None:
@@ -268,7 +273,9 @@ def compute_scores(root: T) -> T:
             )
             _check_leaf_score_exit(exit_flag, _node.path_name)
             _node.data_type = "Leaf scores"
+
         else:
             _node.aggregate_children_data()
             _node.data_type = "Aggregated scores"
+    
     return _root

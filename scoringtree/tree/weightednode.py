@@ -29,11 +29,11 @@ class WeightedNode(Node):
         Args:
             name: The name of the node.
             sep: The separator used in path names.
-            weight: The weight of the node.
+            weight: The weight of the node (use the same unit among siblings).
             data: Associated data with the node.
             data_type: The type of the associated data.
             **kwargs: Additional keyword arguments
-                to pass to the parent Node class.
+                      to pass to the parent Node class.
         """
         super().__init__(name=name, sep=sep, **kwargs)
         self._weight = weight
