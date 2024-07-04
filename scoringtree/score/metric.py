@@ -1,5 +1,5 @@
 import logging
-from typing import Callable, Tuple, Optional, Any
+from typing import Any, Callable, Optional, Tuple
 
 log = logging.getLogger(__name__)
 

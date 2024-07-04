@@ -1,7 +1,8 @@
 import logging
-from typing import TypeVar, Dict, Callable, Any, Sequence
-import yaml
+from typing import Any, Callable, Dict, Sequence, TypeVar
+
 import numpy as np
+import yaml
 
 from .metric import Metric
 

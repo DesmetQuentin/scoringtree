@@ -1,5 +1,5 @@
-from typing import TypeVar, Callable, Tuple, Optional
 from fnmatch import fnmatch
+from typing import Callable, Optional, Tuple, TypeVar
 
 from bigtree import Node
 

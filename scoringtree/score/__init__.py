@@ -1,4 +1,4 @@
-from typing import Optional, Any, Dict
+from typing import Any, Dict, Optional
 
 from .config import ScoreConfig
 from .metric import Metric
@@ -35,7 +35,4 @@ def configure(
     _config.set_ready()
 
 
-from .score import (
-    compute_leaf_scores,
-    compute_scores,
-)
+from .score import compute_leaf_scores, compute_scores

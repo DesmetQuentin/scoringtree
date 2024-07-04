@@ -1,4 +1,4 @@
-from typing import TypeVar, Iterable
+from typing import Iterable, TypeVar
 
 from bigtree import BaseNode, preorder_iter
 

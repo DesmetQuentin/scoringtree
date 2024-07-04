@@ -1,9 +1,9 @@
-from typing import TypeVar, Dict, Optional, Sequence
+from typing import Dict, Optional, Sequence, TypeVar
 
-from bigtree import get_subtree, find_names, preorder_iter
+from bigtree import find_names, get_subtree, preorder_iter
 
-from .weightednode import WeightedNode
 from ..utils.iterators import alongdepth_iter
+from .weightednode import WeightedNode
 
 __all__ = [
     "contrib_by_depth",

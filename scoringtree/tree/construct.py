@@ -1,9 +1,10 @@
-from typing import TypeVar, List, Type
-import re
 import os
-from braceexpand import braceexpand
+import re
+from typing import List, Type, TypeVar
 
-from bigtree import Node, list_to_tree as bigtree_list_to_tree
+from bigtree import Node
+from bigtree import list_to_tree as bigtree_list_to_tree
+from braceexpand import braceexpand
 
 __all__ = [
     "dir_to_tree",

@@ -1,5 +1,5 @@
 import logging
-from typing import TypeVar, Optional, Any
+from typing import Any, Optional, TypeVar
 
 from bigtree import Node, preorder_iter
 

@@ -157,12 +157,12 @@ def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
         log.info("Auto-run `scoringtree.configure_score()`...")
         configure()
 
-    # 0. Data validity check
+    # 1. Data validity check
     if not (data.apply(metric.valid_data)).all():
         raise ValueError("Invalide data ({data}) for metric `{metric.name}`")
     _data = data.copy()
 
-    # 1. Standardization: x -> X
+    # 2. Standardization: x -> X
     """
     - Function based on the metric
     - X < 0
@@ -171,14 +171,14 @@ def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
     """
     _data = _data.apply(metric.transform)
 
-    # 2. Applies tolerance (delta) and scale factor (sigma)
+    # 3. Applies tolerance (delta) and scale factor (sigma)
     """
     - Tolerance shifts data rightward, towards 0 (ideal value)
     - Scale factors centers the ensemble average around -1
     """
     _data = _apply_delta_sigma(_data)
 
-    # 3. Applies the chosen scoring profile
+    # 4. Applies the chosen scoring profile
     if _config.config["profile"] == "exponential":
         _data, exit_flag = _apply_exponential_scoring(_data)
     elif _config.config["profile"] == "cubic":

@@ -1,4 +1,5 @@
 from typing import Optional
+
 import numpy as np
 from pandas import Series
 from scipy.stats import truncnorm

@@ -1,10 +1,10 @@
-from typing import TypeVar, List, Iterable
+from typing import Iterable, List, TypeVar
 
 from bigtree import yield_tree
 from bigtree.utils.assertions import isnull
 
-from .weightednode import WeightedNode
 from ..utils.formatting import format_weight
+from .weightednode import WeightedNode
 
 __all__ = ["print_tree"]
 

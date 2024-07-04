@@ -1,5 +1,5 @@
 import logging
-from typing import TypeVar, Dict
+from typing import Dict, TypeVar
 
 from bigtree import find_names
 

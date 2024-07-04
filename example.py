@@ -1,5 +1,6 @@
-import scoringtree as st
 import logging
+
+import scoringtree as st
 
 logging.basicConfig(
     level=logging.INFO,
