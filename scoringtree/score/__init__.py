@@ -1,9 +1,9 @@
 from typing import Any, Dict, Optional
 
-from .config import ScoreConfig
+from .config import _ScoreConfig
 from .metric import Metric
 
-_config = ScoreConfig()
+_config = _ScoreConfig()
 
 
 def configure(

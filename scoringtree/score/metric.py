@@ -1,6 +1,8 @@
 import logging
 from typing import Any, Callable, Optional, Tuple
 
+__all__ = ["Metric"]
+
 log = logging.getLogger(__name__)
 
 

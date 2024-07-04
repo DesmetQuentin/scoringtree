@@ -5,6 +5,8 @@ from bigtree import Node, preorder_iter
 
 from ..utils.formatting import format_weight
 
+__all__ = ["WeightedNode"]
+
 log = logging.getLogger(__name__)
 
 T = TypeVar("T", bound="WeightedNode")

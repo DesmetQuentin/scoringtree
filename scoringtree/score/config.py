@@ -84,7 +84,7 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                 raise ValueError(f"Provided `{key}` ({value}) has incorrect syntax")
 
 
-class ScoreConfig:
+class _ScoreConfig:
     """Manages configuration and metrics for scoring."""
 
     def __init__(self):

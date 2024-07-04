@@ -1,13 +1,13 @@
 import logging
-from typing import TypeVar, Tuple
+from typing import Tuple, TypeVar
+
 import numpy as np
+from bigtree import find_full_path, postorder_iter
 from pandas import Series
 
-from bigtree import find_full_path, postorder_iter
-
 from ..tree.weightednode import WeightedNode
-from .metric import Metric
 from . import _config, configure
+from .metric import Metric
 
 __all__ = [
     "compute_leaf_scores",
