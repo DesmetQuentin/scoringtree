@@ -28,11 +28,17 @@ def alongdepth_iter(node: T, depth: int = 2) -> Iterable[T]:
         >>> root = Node("A")
         >>> root.add_children("B", "C")
         >>> root.children[0].add_child("D")  # B has a child D
+        >>> root.children[1].add_children("E", "F")  # C has children E and F
         >>> for node in alongdepth_iter(root, depth=2):
         ...     print(node.name)
         D
+        E
+        F
+        >>> for node in alongdepth_iter(root, depth=1):
+                print(node.name)
+        B
+        C
     """
-
     yield from preorder_iter(
         node, filter_condition=lambda _node: _node.depth == depth,
         max_depth=depth
