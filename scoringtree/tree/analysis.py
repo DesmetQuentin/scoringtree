@@ -1,4 +1,4 @@
-from typing import TypeVar, Dict, List, Tuple, Optional, Sequence
+from typing import TypeVar, Dict, Optional, Sequence
 
 from bigtree import get_subtree, find_names, preorder_iter
 
