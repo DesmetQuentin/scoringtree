@@ -1,0 +1,14 @@
+bigtree
+numpy
+pandas
+scipy
+braceexpand
+pyyaml
+
+# Development
+isort
+black
+flake8
+mypy
+pre-commit
+pytest
