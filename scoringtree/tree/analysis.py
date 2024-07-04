@@ -1,4 +1,4 @@
-from typing import TypeVar, Dict, Union, List, Tuple, Optional
+from typing import TypeVar, Dict, List, Tuple, Optional, Sequence
 
 from bigtree import get_subtree, find_names, preorder_iter
 
@@ -48,8 +48,8 @@ def contrib_by_children(tree: T) -> Dict[str, float]:
 
 
 def contrib_by_name(tree: T, name: str) -> float:
-    """Calculates the total contribution of all nodes with a given name in a
-       WeightedNode tree.
+    """Calculates the total contribution of all nodes with the specified
+       `name` WeightedNode tree.
 
     Args:
         tree: The root of the WeightedNode tree.
@@ -64,7 +64,7 @@ def contrib_by_name(tree: T, name: str) -> float:
 
 
 def contrib_by_names(
-    tree: T, names: Union[List[str], Tuple[str, ...]]
+    tree: T, names: Sequence[str]
 ) -> Dict[str, Optional[float]]:
     """Calculates the contribution of nodes with specified names in a
        WeightedNode tree.
