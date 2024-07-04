@@ -1,15 +1,13 @@
 bigtree
+black
+braceexpand
+flake8
+isort
+mypy
 numpy
 pandas
-scipy
-braceexpand
-pyyaml
 
 # Development
-commitizen
-isort
-black
-flake8
-mypy
 pre-commit
-pytest
+pyyaml
+scipy
