@@ -34,69 +34,59 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
         if key == "profile":
             if value not in {"exponential", "cubic", "linear"}:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) not in {tuple(['exponential', 'cubic', 'linear'])}."
+                    f"Provided '{key}' ({value}) not in {tuple(['exponential', 'cubic', 'linear'])}."
                 )
 
         elif key == "cubic_steepness":
             if value < 0 or value > 100:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range (must range between 0 and 100)."
+                    f"Provided '{key}' ({value}) out of range (must range between 0 and 100)."
                 )
 
         elif key == "tolerance_parameter":
             if value < 0 or value >= 1:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range (must range between 0 and 1, excluding 1)."
+                    f"Provided '{key}' ({value}) out of range (must range between 0 and 1, excluding 1)."
                 )
 
         elif key == "exp_beta_bounds":
             if len(value) != 2:
-                raise ValueError(f"Provided `{key}` ({value}) is not a pair.")
+                raise ValueError(f"Provided '{key}' ({value}) is not a pair.")
             if value[1] <= value[0]:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) inconsistent (lower bound is needed first)."
+                    f"Provided '{key}' ({value}) inconsistent (lower bound is needed first)."
                 )
             if value[0] < 1 or value[1] < 1:
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range (bounds must be greater than 1)."
+                    f"Provided '{key}' ({value}) out of range (bounds must be greater than 1)."
                 )
 
         elif key == "exp_beta_increments":
             if len(value) == 0:
-                raise ValueError(f"Provided `{key}` ({value}) is empty.")
+                raise ValueError(f"Provided '{key}' ({value}) is empty.")
             if len(value) > 1 and not all(
                 value[i] < value[i - 1] for i in range(1, len(value))
             ):
                 raise ValueError(
-                    f"Provided `{key}` ({value}) inconsistent (must be in decreasing order)."
+                    f"Provided '{key}' ({value}) inconsistent (must be in decreasing order)."
                 )
             if any(v < 0 for v in value):
                 raise ValueError(
-                    f"Provided `{key}` ({value}) out of range (must be strictly positive)."
+                    f"Provided '{key}' ({value}) out of range (must be strictly positive)."
                 )
 
         elif key in {"exp_metric_target", "exp_tuning_metric"}:
             try:
                 eval(value)
             except (NameError, SyntaxError) as e:
-                log.error(f"Error evaluating `{value}` for `{key}`:")
-                log.error(str(e))
-                raise ValueError(f"Provided `{key}` ({value}) has incorrect syntax")
+                log.error(f"Error evaluating '{value}' for '{key}': {e}")
+                raise ValueError(f"Provided '{key}' ({value}) has incorrect syntax.")
 
 
 class _ScoreConfig:
     """Manages configuration and metrics for scoring."""
 
     def __init__(self):
-        self.config: Dict[str, Any] = {
-            "profile": "cubic",
-            "tolerance_parameter": 0,
-            "cubic_steepness": 50,
-            "exp_beta_bounds": (1, 30),
-            "exp_beta_increments": [1, 0.1, 0.01],
-            "exp_tuning_metric": lambda score: np.std(score),
-            "exp_metric_target": lambda metric: max(metric),
-        }
         """Initializes a ScoreConfig object.
 
         Class attributes:
@@ -108,6 +98,15 @@ class _ScoreConfig:
             _metric_target (Callable[[Sequence[float]], float]): Target function for exponential profile (initialized after configuration).
             _is_ready (bool): Flag indicating if the configuration is ready for use.
         """
+        self.config: Dict[str, Any] = {
+            "profile": "cubic",
+            "tolerance_parameter": 0,
+            "cubic_steepness": 50,
+            "exp_beta_bounds": (1, 30),
+            "exp_beta_increments": [1, 0.1, 0.01],
+            "exp_tuning_metric": lambda score: np.std(score),
+            "exp_metric_target": lambda metric: max(metric),
+        }
         self.metrics: Dict[str, Metric] = {
             "NSD": Metric(
                 name="NSD",
@@ -153,14 +152,14 @@ class _ScoreConfig:
             self.config["exp_beta_bounds"][1] - self.config["exp_beta_bounds"][0]
         ):
             log.error(
-                f"Provided `exp_beta_increments` ({self.config['exp_beta_increments']})"
+                f"Provided 'exp_beta_increments' ({self.config['exp_beta_increments']})"
             )
             log.error(
-                f"and `exp_beta_bounds` ({self.config['exp_beta_bounds']}) are incompatible"
+                f"and 'exp_beta_bounds' ({self.config['exp_beta_bounds']}) are incompatible"
             )
             log.error("(first increment must be smaller than the range)")
             raise ValueError(
-                "Incompatible `exp_beta_increments` and `exp_beta_bounds`. See `logging` errors."
+                "Incompatible 'exp_beta_increments' and 'exp_beta_bounds'. See 'logging' errors."
             )
 
     def update_from_dict(
@@ -216,7 +215,7 @@ class _ScoreConfig:
     def _configure_exponential_scoring(self) -> None:
         """Configures the exponential scoring profile.
 
-        This method evaluates the `exp_tuning_metric` and `exp_metric_target`
+        This method evaluates the 'exp_tuning_metric' and 'exp_metric_target'
         expressions from the configuration and sets the corresponding
         attributes for exponential scoring.
         """
@@ -227,8 +226,8 @@ class _ScoreConfig:
         """Configures the cubic scoring profile.
 
         This method calculates the coefficients for the cubic scoring function
-        based on the configured `cubic_steepness` and sets the
-        `_cubic_scoring` attribute to the resulting function.
+        based on the configured 'cubic_steepness' and sets the
+        '_cubic_scoring' attribute to the resulting function.
         """
         # Actual steepness ranges between -50 and 100
         steepness: float = 1.5 * self.config["cubic_steepness"] - 50
@@ -254,7 +253,7 @@ class _ScoreConfig:
         """Configures the linear scoring profile.
 
         This method calculates the coefficients for the linear scoring
-        function and sets the `_linear_scoring` attribute
+        function and sets the '_linear_scoring' attribute
         to the resulting function.
         """
         # Central x
