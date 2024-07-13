@@ -89,8 +89,8 @@ def print_tree(
         a
         |-- b
         |   |-- d
-        |   `-- e
-        `-- c
+        |   '-- e
+        '-- c
 
         >>> print_tree(root, style="ascii")
         a

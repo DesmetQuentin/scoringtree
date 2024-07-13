@@ -79,7 +79,7 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
             try:
                 eval(value)
             except (NameError, SyntaxError) as e:
-                log.error(f"Error evaluating '{value}' for '{key}': {e}")
+                log.error(f"Error evaluating '{value}' for '{key}': {e}.")
                 raise ValueError(f"Provided '{key}' ({value}) has incorrect syntax.")
 
 

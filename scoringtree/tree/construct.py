@@ -43,7 +43,7 @@ def dir_to_tree(
 
     Args:
         root_path (str): The base directory to convert into a tree (intended to be the root).
-        node_type (Type[T]): The type of node to use in the tree. Defaults to `Node`.
+        node_type (Type[T]): The type of node to use in the tree. Defaults to 'Node'.
 
     Returns:
         T: The root node of the generated tree.
@@ -70,7 +70,7 @@ def list_to_tree(
         sep (str): The separator to use in the paths. Defaults to "/".
         duplicate_name_allowed (bool): Whether to allow duplicate names in the tree. Defaults to True.
         expand (bool): Whether to expand brace expressions in the paths. Defaults to True.
-        node_type (Type[T]): The type of node to use in the tree. Defaults to `Node`.
+        node_type (Type[T]): The type of node to use in the tree. Defaults to 'Node'.
 
     Returns:
         T: The root node of the generated tree.
@@ -141,7 +141,7 @@ def file_to_tree(
     """Creates a tree structure from a file.
 
     This function reads the tree structure from a file and converts it into a
-    tree structure using the `list_to_tree` function. The tree structure is
+    tree structure using the 'list_to_tree' function. The tree structure is
     assumed to be represented as a bash-like chain of characters, that is,
     optionally using brace expansion. The chain of characters may be
     "exploded", i.e., using line breaks, tabulations, or spaces. Node names
@@ -150,7 +150,7 @@ def file_to_tree(
 
     Args:
         file_name (str): The name of the file to read.
-        node_type (Type[T]): The type of node to use in the tree. Defaults to `Node`.
+        node_type (Type[T]): The type of node to use in the tree. Defaults to 'Node'.
 
     Returns:
         T: The root node of the generated tree.

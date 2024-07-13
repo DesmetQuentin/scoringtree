@@ -54,7 +54,7 @@ class WeightedNode(Node):
             weight_str = ""
         else:
             weight = self.weight
-            weight_str = f"; weight={format_weight(weight)}"
+            weight_str = f"; weight={format_weight(weight)}"  # noqa E702
         if self.data is None:
             data_str = ""
         else:
@@ -102,7 +102,7 @@ class WeightedNode(Node):
                 f"Relative weights are not ready for the siblings of {self.path_name}."
             )
             log.info(
-                "Have you forgot to use the `compute_rweights()` method on the root node?"
+                "Have you forgot to use the 'compute_rweights()' method on the root node?"
             )
             log.info("(Re)compute sibling relative weights...")
 
@@ -122,10 +122,10 @@ class WeightedNode(Node):
             else:
                 if len(sibling_weights) != n_siblings:
                     log.error(
-                        f"Provided both `None` and numeral weights among the siblings of {self.path_name}."
+                        f"Provided both 'None' and numeral weights among the siblings of {self.path_name}."
                     )
                     log.error("Cannot compute relative weights.")
-                    raise ValueError("Incompatible weights: `None` and numbers.")
+                    raise ValueError("Incompatible weights: 'None' and numbers.")
 
                 weight_total = sum(sibling_weights)
 
@@ -149,7 +149,7 @@ class WeightedNode(Node):
         return compound_weight
 
     def show(self, **kwargs: Any) -> None:
-        """Prints tree to console, takes in same keyword arguments as `print_tree` function."""
+        """Prints tree to console, takes in same keyword arguments as 'print_tree' function."""
         from .export import print_tree
 
         print_tree(self, **kwargs)
@@ -177,7 +177,7 @@ class WeightedNode(Node):
                 child.name: child.data_type for child in self.children
             }
             log.warning(
-                f"Aggregating data with different `data_type` for {self.path_name}."
+                f"Aggregating data with different 'data_type' for {self.path_name}."
             )
             log.warning(f"Children data types: {children_data_types}")
             self.data_type = f"Aggregation from {tuple(children_data_types.values())}"

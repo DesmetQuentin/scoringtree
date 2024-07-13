@@ -44,7 +44,7 @@ def contrib_by_children(tree: T) -> Dict[str, float]:
 
 
 def contrib_by_name(tree: T, name: str) -> float:
-    """Calculates the total contribution of all nodes with the specified `name` WeightedNode tree.
+    """Calculates the total contribution of all nodes with the specified 'name' WeightedNode tree.
 
     Args:
         tree: The root of the WeightedNode tree.
@@ -64,7 +64,7 @@ def contrib_by_names(tree: T, names: Sequence[str]) -> Dict[str, Optional[float]
         names: A list or tuple of node names to search for.
 
     Returns:
-        A dictionary mapping each name in `names` to its total contribution (compound weight), or None if no nodes with that name were found.
+        A dictionary mapping each name in 'names' to its total contribution (compound weight), or None if no nodes with that name were found.
     """
     result: Dict[str, float] = {k: 0 for k in names}
     for node in preorder_iter(get_subtree(tree)):
