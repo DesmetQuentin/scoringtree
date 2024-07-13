@@ -76,11 +76,18 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                 )
 
         elif key in {"exp_metric_target", "exp_tuning_metric"}:
-            try:
-                eval(value)
-            except (NameError, SyntaxError) as e:
-                log.error(f"Error evaluating '{value}' for '{key}': {e}.")
-                raise ValueError(f"Provided '{key}' ({value}) has incorrect syntax.")
+            if isinstance(value, str):
+                try:
+                    eval(value)
+                except (NameError, SyntaxError) as e:
+                    log.error(f"Error evaluating '{value}' for '{key}': {e}.")
+                    raise ValueError(
+                        f"Provided '{key}' ({value}) has incorrect syntax."
+                    )
+            elif not callable(value):
+                raise ValueError(
+                    f"Invalid type for provided '{key}' ({value}) (must be a lambda string or a callable function)."
+                )
 
 
 class _ScoreConfig:
@@ -219,8 +226,14 @@ class _ScoreConfig:
         expressions from the configuration and sets the corresponding
         attributes for exponential scoring.
         """
-        self._tuning_metric = eval(self.config["exp_tuning_metric"])
-        self._metric_target = eval(self.config["exp_metric_target"])
+        if isinstance(self.config["exp_tuning_metric"], str):
+            self._tuning_metric = eval(self.config["exp_tuning_metric"])
+        else:
+            self._tuning_metric = self.config["exp_tuning_metric"]
+        if isinstance(self.config["exp_metric_target"], str):
+            self._metric_target = eval(self.config["exp_metric_target"])
+        else:
+            self._metric_target = self.config["exp_metric_target"]
 
     def _configure_cubic_scoring(self) -> None:
         """Configures the cubic scoring profile.
