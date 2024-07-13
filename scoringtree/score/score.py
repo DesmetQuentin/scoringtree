@@ -252,7 +252,7 @@ def compute_scores(root_: T) -> T:
                 node_.data, _config.metrics[node_.data_type]
             )
             _check_leaf_score_exit(exit_flag, node.path_name)
-            node.data_type = "Leaf scores"
+            node.data_type = f"Leaf scores (from {node_.data_type})"
 
         else:
             node.aggregate_children_data()
