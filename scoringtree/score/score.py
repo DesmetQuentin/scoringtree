@@ -91,10 +91,10 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
         # Prepares the next iteration with a finer precision
         beta_bounds = (beta_opt - beta_inc, beta_opt + beta_inc)
 
-    def _exponential(x: float) -> float:
+    def exponential_opt(x: float) -> float:
         return exponential(x, beta_opt)
 
-    return data.apply(_exponential), convergence_flag
+    return data.apply(exponential_opt), convergence_flag
 
 
 def _apply_cubic_scoring(data: Series) -> Tuple[Series, int]:
@@ -131,7 +131,7 @@ def _apply_linear_scoring(data: Series) -> Tuple[Series, int]:
     return data.apply(_config._linear_scoring), 0
 
 
-def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
+def compute_leaf_scores(data_: Series, metric: Metric) -> Tuple[Series, int]:
     """Computes scores for leaf nodes based on the provided data and metric.
 
     This function performs the following steps to compute scores:
@@ -154,13 +154,13 @@ def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
         ValueError: If the data is invalid for the metric.
     """
     if not _config.is_ready:
-        log.info("Auto-run `scoringtree.configure_score()`...")
+        log.info("Auto-run 'scoringtree.configure_score()'...")
         configure()
 
     # 1. Data validity check
-    if not (data.apply(metric.valid_data)).all():
-        raise ValueError("Invalide data ({data}) for metric `{metric.name}`")
-    _data = data.copy()
+    if not (data_.apply(metric.valid_data)).all():
+        raise ValueError(f"Invalide data ({data_}) for metric '{metric.name}'")
+    data = data_.copy()
 
     # 2. Standardization: x -> X
     """
@@ -169,24 +169,24 @@ def compute_leaf_scores(data: Series, metric: Metric) -> Tuple[Series, int]:
     - X increases with performance
     - 0 corresponds to the ideal value
     """
-    _data = _data.apply(metric.transform)
+    data = data.apply(metric.transform)
 
     # 3. Applies tolerance (delta) and scale factor (sigma)
     """
     - Tolerance shifts data rightward, towards 0 (ideal value)
     - Scale factors centers the ensemble average around -1
     """
-    _data = _apply_delta_sigma(_data)
+    data = _apply_delta_sigma(data)
 
     # 4. Applies the chosen scoring profile
     if _config.config["profile"] == "exponential":
-        _data, exit_flag = _apply_exponential_scoring(_data)
+        data, exit_flag = _apply_exponential_scoring(data)
     elif _config.config["profile"] == "cubic":
-        _data, exit_flag = _apply_cubic_scoring(_data)
+        data, exit_flag = _apply_cubic_scoring(data)
     else:  # 'linear'
-        _data, exit_flag = _apply_linear_scoring(_data)
+        data, exit_flag = _apply_linear_scoring(data)
 
-    return _data, exit_flag
+    return data, exit_flag
 
 
 def _check_leaf_score_exit(flag: int, name: str) -> None:
@@ -207,13 +207,13 @@ def _check_leaf_score_exit(flag: int, name: str) -> None:
         log.error("Beta iterations did not converge")
         log.error(f"when computing the scores for {name}.")
         log.error(
-            "Possible causes can be a beta range too narrow (see `exp_beta_bounds`),"
+            "Possible causes can be a beta range too narrow (see 'exp_beta_bounds'),"
         )
-        log.error("or a tolerance delta too large (see `tolerance_parameter`).")
-        raise RuntimeError("Beta iterations did not converge. See `logging` errors.")
+        log.error("or a tolerance delta too large (see 'tolerance_parameter').")
+        raise RuntimeError("Beta iterations did not converge. See 'logging' errors.")
 
 
-def compute_scores(root: T) -> T:
+def compute_scores(root_: T) -> T:
     """Computes scores for all nodes in a tree, starting from the leaves.
 
     This function performs a post-order traversal of the tree. For each leaf
@@ -230,32 +230,32 @@ def compute_scores(root: T) -> T:
         ValueError: If a leaf node is missing data or data type information.
     """
     if not _config.is_ready:
-        log.info("Auto-run `scoringtree.configure_score()`...")
+        log.info("Auto-run 'scoringtree.configure_score()'...")
         configure()
 
-    _root = root.copy()
-    _root.empty_data()
+    root = root_.copy()
+    root.empty_data()
 
-    for _node in postorder_iter(_root):
+    for node in postorder_iter(root):
 
-        if _node.is_leaf:
-            node = find_full_path(root, _node.path_name)
-            if node.data is None:
+        if node.is_leaf:
+            node_ = find_full_path(root_, node.path_name)
+            if node_.data is None:
                 raise ValueError(
-                    f"Missing data for {node.path_name}. Can't compute leaf scores."
+                    f"Missing data for {node_.path_name}. Can't compute leaf scores."
                 )
-            if node.data_type is None:
+            if node_.data_type is None:
                 raise ValueError(
-                    f"Missing data type for {node.path_name}. Can't compute leaf scores."
+                    f"Missing data type for {node_.path_name}. Can't compute leaf scores."
                 )
-            _node.data, exit_flag = compute_leaf_scores(
-                node.data, _config.metrics[node.data_type]
+            node.data, exit_flag = compute_leaf_scores(
+                node_.data, _config.metrics[node_.data_type]
             )
-            _check_leaf_score_exit(exit_flag, _node.path_name)
-            _node.data_type = "Leaf scores"
+            _check_leaf_score_exit(exit_flag, node.path_name)
+            node.data_type = "Leaf scores"
 
         else:
-            _node.aggregate_children_data()
-            _node.data_type = "Aggregated scores"
+            node.aggregate_children_data()
+            node.data_type = "Aggregated scores"
 
-    return _root
+    return root
