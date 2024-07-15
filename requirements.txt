@@ -1,11 +1,6 @@
 bigtree
-black
 braceexpand
-flake8
-isort
-mypy
 numpy
 pandas
-pre-commit
 pyyaml
 scipy

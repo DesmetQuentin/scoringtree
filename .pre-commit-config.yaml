@@ -7,6 +7,9 @@ repos:
       - id: debug-statements
       - id: end-of-file-fixer
       - id: requirements-txt-fixer
+      - id: requirements-txt-fixer
+        args: ['requirements-dev.txt']
+        files: ^requirements-dev\.txt$
       - id: trailing-whitespace
   - repo: https://github.com/pycqa/isort
     rev: 5.13.2
