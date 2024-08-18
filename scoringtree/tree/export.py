@@ -3,7 +3,7 @@ from typing import List, TypeVar
 from bigtree import yield_tree
 from bigtree.utils.assertions import isnull
 
-from ..utils.formatting import format_weight
+from ..utils.formatting import _format_weight
 from .weightednode import WeightedNode
 
 __all__ = ["print_tree"]
@@ -26,7 +26,7 @@ def print_tree(
 ) -> None:
     """Adapted from bigtree's 'print_tree' function.
 
-    Prints tree to console, starting from 'tree'.
+    --- From bigtree: Prints tree to console, starting from 'tree'.
 
     - Able to select which node to print from, resulting in a subtree, using 'node_name_or_path'
     - Able to customize for maximum depth to print, using 'max_depth'
@@ -127,6 +127,10 @@ def print_tree(
         ║   ╚══ e
         ╚══ c
 
+    ---
+
+    TODO: Adapt to scoringtree
+
     Args:
         tree (Node): tree to print
         node_name_or_path (str): node to print from, becomes the root node of printing
@@ -188,12 +192,12 @@ def print_tree(
             weight_arrow, weight_open, weight_close = weight_signs
             rweight = _node.rweight
             if weight_omit_detail:
-                weight_str = f"{weight_arrow}{rweight * 100: .0f}%"
+                weight_str = f"{weight_arrow}{rweight * 100:.0f}%"
             else:
                 weight = _node.weight
                 weight_str = (
-                    f"{weight_arrow}{rweight * 100: .0f}% {weight_open}"
-                    + f"weight={format_weight(weight)}{weight_close}"
+                    f"{weight_arrow}{rweight * 100:.0f}% {weight_open}"
+                    + f"weight={_format_weight(weight)}{weight_close}"
                 )
         if _node.data is None:
             data_str = ""

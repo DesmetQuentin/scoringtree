@@ -3,7 +3,7 @@ from typing import Any, Optional, TypeVar
 
 from bigtree import Node, preorder_iter
 
-from ..utils.formatting import format_weight
+from ..utils.formatting import _format_weight
 
 __all__ = ["WeightedNode"]
 
@@ -54,7 +54,7 @@ class WeightedNode(Node):
             weight_str = ""
         else:
             weight = self.weight
-            weight_str = f"; weight={format_weight(weight)}"  # noqa E702
+            weight_str = f"; weight={_format_weight(weight)}"  # noqa E702
         if self.data is None:
             data_str = ""
         else:

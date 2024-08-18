@@ -1,6 +1,0 @@
-bigtree
-braceexpand
-numpy
-pandas
-pyyaml
-scipy

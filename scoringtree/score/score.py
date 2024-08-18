@@ -65,30 +65,16 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
     for beta_inc in _config.config["exp_beta_increments"]:
 
         beta_iter = np.arange(beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc)
-
-        # Computes the score for all (x, beta) in (data, beta_inc)
         score_mesh = np.vectorize(exponential)(data, np.array([[b] for b in beta_iter]))
-
-        # Computes the tuning metric for all beta in beta_inc
-        metric_array = [
-            _config._tuning_metric(score_mesh[i]) for i in range(len(beta_iter))
-        ]
-
-        # Computes the target for this metric
+        metric_array = [_config._tuning_metric(scores) for scores in score_mesh]
         target = _config._metric_target(metric_array)
-
-        # Finds the location of the target
         beta_opt_i = np.where(metric_array == target)[0]
-
-        # Deduces beta_opt from its location in beta_iter
         beta_opt = float(beta_iter[beta_opt_i])
 
-        # Convergence check
         if beta_opt_i >= len(beta_iter) - 1:
             convergence_flag = 1
             break
 
-        # Prepares the next iteration with a finer precision
         beta_bounds = (beta_opt - beta_inc, beta_opt + beta_inc)
 
     def exponential_opt(x: float) -> float:

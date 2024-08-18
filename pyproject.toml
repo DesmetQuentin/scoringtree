@@ -1,0 +1,33 @@
+[tool.isort]
+profile = "black"
+
+[tool.poetry]
+name = "scoringtree"
+version = "0.1.0"
+description = "Score computation with tree-structured data for Python."
+authors = ["Quentin Desmet <desmetque@gmail.com>"]
+license = "MIT"
+repository = "https://github.com/DesmetQuentin/scoringtree"
+keywords = ["score", "tree"]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+bigtree = "^0.19.3"
+braceexpand = "^0.1.7"
+numpy = "^2.0.1"
+pandas = "^2.2.2"
+polars = "^1.2.1"
+PyYAML = "^6.0.1"
+scipy = "^1.14.0"
+
+[tool.poetry.group.dev.dependencies]
+black = "^24.4.2"
+flake8 = "^7.1.0"
+isort = "^5.13.2"
+mypy = "^1.11.0"
+pre-commit = "^3.7.1"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

@@ -1,7 +1,4 @@
-__all__ = ["format_weight"]
-
-
-def format_weight(value: float) -> str:
+def _format_weight(value: float) -> str:
     """
     Formats a float value into a string based on its decimal precision.
 
@@ -16,13 +13,13 @@ def format_weight(value: float) -> str:
         A string representation of the input float with appropriate decimal formatting.
 
     Examples:
-        >>> format_weight(3.0)
+        >>> _format_weight(3.0)
         '3'
-        >>> format_weight(3.14159)
+        >>> _format_weight(3.14159)
         '3.14'
-        >>> format_weight(0.0314)
+        >>> _format_weight(0.0314)
         '0.03'
-        >>> format_weight(0.1000002)
+        >>> _format_weight(0.1000002)
         '0.1'
     """
     raw_string = f"{value:.2f}"
