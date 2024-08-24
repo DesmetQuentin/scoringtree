@@ -1,7 +1,4 @@
 import logging
-import sys
-
-sys.path.append("../")
 
 import scoringtree as st
 
