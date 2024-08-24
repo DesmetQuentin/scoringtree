@@ -6,6 +6,7 @@ repos:
         exclude: ^example/
       - id: debug-statements
       - id: end-of-file-fixer
+      - id: requirements-txt-fixer
       - id: trailing-whitespace
   - repo: https://github.com/pycqa/isort
     rev: 5.13.2
