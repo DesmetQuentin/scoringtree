@@ -2,7 +2,7 @@ import io
 import sys
 
 from scoringtree import nested_dict_to_tree
-from scoringtree.tree.export import *
+from scoringtree.tree.export import print_tree
 
 
 def capture(func, *args, **kwargs):

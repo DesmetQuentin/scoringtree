@@ -7,7 +7,21 @@ import polars as pl
 import pytest
 
 import scoringtree as st
-from scoringtree.tree.construct import *
+from scoringtree.tree.construct import (
+    bash_to_tree,
+    dataframe_to_tree,
+    dataframe_to_tree_by_relation,
+    dict_to_tree,
+    dir_to_tree,
+    file_to_tree,
+    list_to_tree,
+    list_to_tree_by_relation,
+    nested_dict_to_tree,
+    newick_to_tree,
+    polars_to_tree,
+    polars_to_tree_by_relation,
+    str_to_tree,
+)
 
 
 def assert_trees_are_equal(root1, root2):
@@ -23,7 +37,7 @@ def assert_tree_weights_are_equal(root1, root2):
 
 
 def assert_data_items_are_equal(data1, data2):
-    assert type(data1) == type(data2)
+    assert type(data1) is type(data2)
     if isinstance(data1, pd.Series) or isinstance(data2, pd.Series):
         assert (data1.values == data2.values).all()
     else:
@@ -412,7 +426,7 @@ def test_polars_to_tree_data_raises_SchemaError():
             schema=["PATH", "data"],
             orient="row",
         )
-        # root = polars_to_tree(path_data)
+        del path_data
 
 
 def test_polars_to_tree_by_relation_type():
@@ -480,7 +494,7 @@ def test_polars_to_tree_by_relation_data_raises_SchemaError():
             schema=["child", "parent", "data"],
             orient="row",
         )
-        # root = polars_to_tree_by_relation(relation_data)
+        del relation_data
 
 
 def test_newick_to_tree_type():

@@ -52,6 +52,25 @@ dev = [
 
 [tool.isort]
 profile = "black"
+line_length = 88
+
+[tool.black]
+line-length = 88
+
+[tool.flake8]
+ignore = ["E231", "E501", "W503"]
+exclude = ["test/*"]
+per-file-ignores = """
+  example/example.py: E402
+  scoringtree/__init__.py: F401
+  scoringtree/score/__init__.py: F401, E402
+  scoringtree/tree/__init__.py: F401
+  scoringtree/utils/__init__.py: F401
+"""
+
+[[tool.mypy.overrides]]
+module = "scipy.stats.*"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "-v --cov=scoringtree --cov-report=term-missing"

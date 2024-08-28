@@ -1,14 +1,16 @@
-.PHONY: style style-check type-check pre-commit-check
+.PHONY: test lint format check
 
-style:
-	isort .
+test:
+	pytest
+
+lint:
+	black --check .
+	isort --check-only .
+	flake8 .
+	mypy --install-types .
+
+format:
 	black .
+	isort .
 
-style-check:
-	flake8 --config=.flake8
-
-type-check:
-	mypy
-
-pre-commit-check:
-	pre-commit run --all-files
+check: lint test
