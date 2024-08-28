@@ -74,11 +74,3 @@ def test_show_attrs_weight_data():
     output1 = capture(print_tree, root, attr_list=["age", "weight", "data"])
     output2 = capture(print_tree, root, attr_list=["age"])
     assert output1 == output2
-
-
-if __name__ == "__main__":
-
-    test_show_attrs_weight()
-    test_show_attrs_weight_data()
-
-    print("Done.")

@@ -52,3 +52,6 @@ dev = [
 
 [tool.isort]
 profile = "black"
+
+[tool.pytest.ini_options]
+addopts = "-v --cov=scoringtree --cov-report=term-missing"

@@ -22,6 +22,14 @@ def assert_tree_weights_are_equal(root1, root2):
     assert weights1 == weights2
 
 
+def assert_data_items_are_equal(data1, data2):
+    assert type(data1) == type(data2)
+    if isinstance(data1, pd.Series) or isinstance(data2, pd.Series):
+        assert (data1.values == data2.values).all()
+    else:
+        assert data1 == data2
+
+
 def test_str_to_tree_type():
     tree_str = (
         "a\n├── b\n│   ├── d\n│   └── e\n│       ├── g\n│       └── h\n└── c\n    └── f"
@@ -66,7 +74,7 @@ def test_dict_to_tree_type():
 
 
 def test_dict_to_tree_weight():
-    path_dict = {
+    path_dict_test = {
         "a": {},
         "a/b": {"weight": 65},
         "a/c": {"weight": 60.1},
@@ -76,7 +84,22 @@ def test_dict_to_tree_weight():
         "a/b/e/g": {"weight": 10},
         "a/b/e/h": {"weight": 6},
     }
-    root = dict_to_tree(path_dict)
+    root_test = dict_to_tree(path_dict_test)
+    path_dict_ref = {
+        "a": {},
+        "a/b": {},
+        "a/c": {},
+        "a/b/d": {},
+        "a/b/e": {},
+        "a/c/f": {},
+        "a/b/e/g": {},
+        "a/b/e/h": {},
+    }
+    root_ref = dict_to_tree(path_dict_ref)
+    for full_path, attrs in path_dict_test.items():
+        if "weight" in attrs.keys():
+            st.find_full_path(root_ref, full_path).weight = attrs["weight"]
+    assert_tree_weights_are_equal(root_test, root_ref)
 
 
 def test_dict_to_tree_data():
@@ -91,26 +114,11 @@ def test_dict_to_tree_data():
         "a/b/e/h": {"data": 2.4},
     }
     root = dict_to_tree(path_dict)
-
-
-def test_dict_to_tree_weight_data():
-    path_dict = {
-        "a": {"weight": 90},
-        "a/b": {"weight": 65},
-        "a/c": {"weight": 60},
-        "a/b/d": {"weight": 40},
-        "a/b/e": {"weight": 35},
-        "a/c/f": {"weight": 38},
-        "a/b/e/g": {
-            "weight": 10,
-            "data": 4.34,
-        },
-        "a/b/e/h": {
-            "weight": 6,
-            "data": pd.Series(data=[3, 4, 5], index=list("ABC")),
-        },
-    }
-    root = dict_to_tree(path_dict)
+    for full_path, attrs in path_dict.items():
+        if "data" in attrs.keys():
+            assert_data_items_are_equal(
+                st.find_full_path(root, full_path).data, attrs["data"]
+            )
 
 
 def test_nested_dict_to_tree_type():
@@ -139,7 +147,7 @@ def test_nested_dict_to_tree_type():
 
 
 def test_nested_dict_to_tree_weight():
-    path_dict = {
+    path_dict_test = {
         "name": "a",
         "weight": 90,
         "children": [
@@ -159,7 +167,20 @@ def test_nested_dict_to_tree_weight():
             },
         ],
     }
-    root = nested_dict_to_tree(path_dict)
+    root_test = nested_dict_to_tree(path_dict_test)
+    path_dict_ref = {
+        "a": {"weight": path_dict_test["weight"]},
+        "a/b": {"weight": path_dict_test["children"][0]["weight"]},
+        "a/b/d": {"weight": path_dict_test["children"][0]["children"][0]["weight"]},
+        "a/b/e": {"weight": path_dict_test["children"][0]["children"][1]["weight"]},
+        "a/b/e/g": {
+            "weight": path_dict_test["children"][0]["children"][1]["children"][0][
+                "weight"
+            ]
+        },
+    }
+    root_ref = dict_to_tree(path_dict_ref)
+    assert_tree_weights_are_equal(root_test, root_ref)
 
 
 def test_nested_dict_to_tree_data():
@@ -190,41 +211,10 @@ def test_nested_dict_to_tree_data():
         ],
     }
     root = nested_dict_to_tree(path_dict)
-
-
-def test_nested_dict_to_tree_weight_data():
-    path_dict = {
-        "name": "a",
-        "weight": 90,
-        "children": [
-            {
-                "name": "b",
-                "weight": 65,
-                "children": [
-                    {"name": "d", "weight": 40},
-                    {
-                        "name": "e",
-                        "weight": 35,
-                        "children": [
-                            {"name": "g", "weight": 10, "data": 4.34},
-                        ],
-                    },
-                ],
-            },
-            {
-                "name": "c",
-                "weight": 60,
-                "children": [
-                    {
-                        "name": "f",
-                        "weight": 38,
-                        "data": pd.Series(data=[3, 4, 5], index=list("ABC")),
-                    },
-                ],
-            },
-        ],
-    }
-    root = nested_dict_to_tree(path_dict)
+    assert_data_items_are_equal(
+        st.find_full_path(root, "a/c/f").data,
+        path_dict["children"][1]["children"][0]["data"],
+    )
 
 
 def test_dataframe_to_tree_type():
@@ -246,23 +236,34 @@ def test_dataframe_to_tree_type():
 
 
 def test_dataframe_to_tree_weight():
-    path_data = pd.DataFrame(
+    path_dict_ref = {
+        "a": {},
+        "a/b": {"weight": 65},
+        "a/c": {"weight": 60.1},
+        "a/b/d": {"weight": 40.4},
+        "a/b/e": {"weight": 35},
+        "a/c/f": {},
+        "a/b/e/g": {"weight": 10},
+        "a/b/e/h": {"weight": 6},
+    }
+    root_ref = dict_to_tree(path_dict_ref)
+    path_data_test = pd.DataFrame(
         [
-            ["a", None],
-            ["a/b", 65],
-            ["a/c", 60.1],
-            ["a/b/d", 40.4],
-            ["a/b/e", 35],
-            ["a/c/f", None],
-            ["a/b/e/g", 10],
-            ["a/b/e/h", 6],
+            [k, None if "weight" not in v.keys() else v["weight"]]
+            for k, v in path_dict_ref.items()
         ],
         columns=["PATH", "weight"],
     )
-    root = dataframe_to_tree(path_data)
+    root_test = dataframe_to_tree(path_data_test)
+    assert_tree_weights_are_equal(root_test, root_ref)
 
 
 def test_dataframe_to_tree_data():
+    data_items = {
+        "a/c/f": pd.Series(data=[2, 3, 4], index=list("ABC")),
+        "a/b/e/g": 1,
+        "a/b/e/h": 2.4,
+    }
     path_data = pd.DataFrame(
         [
             ["a", None],
@@ -270,30 +271,15 @@ def test_dataframe_to_tree_data():
             ["a/c", None],
             ["a/b/d", None],
             ["a/b/e", None],
-            ["a/c/f", pd.Series(data=[2, 3, 4], index=list("ABC"))],
-            ["a/b/e/g", 1],
-            ["a/b/e/h", 2.4],
+            ["a/c/f", data_items["a/c/f"]],
+            ["a/b/e/g", data_items["a/b/e/g"]],
+            ["a/b/e/h", data_items["a/b/e/h"]],
         ],
         columns=["PATH", "data"],
     )
     root = dataframe_to_tree(path_data)
-
-
-def test_dataframe_to_tree_weight_data():
-    path_data = pd.DataFrame(
-        [
-            ["a", None, None],
-            ["a/b", 65, None],
-            ["a/c", 60, None],
-            ["a/b/d", 40, None],
-            ["a/b/e", 35, None],
-            ["a/c/f", None, None],
-            ["a/b/e/g", 10, 4.3],
-            ["a/b/e/h", 11, pd.Series(data=[3, 4, 5], index=list("ABC"))],
-        ],
-        columns=["PATH", "weight", "data"],
-    )
-    root = dataframe_to_tree(path_data)
+    for full_path, data in data_items.items():
+        assert_data_items_are_equal(st.find_full_path(root, full_path).data, data)
 
 
 def test_dataframe_to_tree_by_relation_type():
@@ -315,23 +301,40 @@ def test_dataframe_to_tree_by_relation_type():
 
 
 def test_dataframe_to_tree_by_relation_weight():
-    relation_data = pd.DataFrame(
+    path_dict_ref = {
+        "a": {},
+        "a/b": {"weight": 65},
+        "a/c": {"weight": 60.1},
+        "a/b/d": {"weight": 40.4},
+        "a/b/e": {"weight": 35},
+        "a/c/f": {},
+        "a/b/e/g": {"weight": 10},
+        "a/b/e/h": {"weight": 6},
+    }
+    root_ref = dict_to_tree(path_dict_ref)
+    relation_data_test = pd.DataFrame(
         [
             ["a", None, None],
-            ["b", "a", 65],
-            ["c", "a", 60.1],
-            ["d", "b", 40.4],
-            ["e", "b", 35],
+            ["b", "a", path_dict_ref["a/b"]["weight"]],
+            ["c", "a", path_dict_ref["a/c"]["weight"]],
+            ["d", "b", path_dict_ref["a/b/d"]["weight"]],
+            ["e", "b", path_dict_ref["a/b/e"]["weight"]],
             ["f", "c", None],
-            ["g", "e", 10],
-            ["h", "e", 6],
+            ["g", "e", path_dict_ref["a/b/e/g"]["weight"]],
+            ["h", "e", path_dict_ref["a/b/e/h"]["weight"]],
         ],
         columns=["child", "parent", "weight"],
     )
-    root = dataframe_to_tree_by_relation(relation_data)
+    root_test = dataframe_to_tree_by_relation(relation_data_test)
+    assert_tree_weights_are_equal(root_test, root_ref)
 
 
 def test_dataframe_to_tree_by_relation_data():
+    data_items = {
+        "a/c/f": pd.Series(data=[2, 3, 4], index=list("ABC")),
+        "a/b/e/g": 1,
+        "a/b/e/h": 2.4,
+    }
     relation_data = pd.DataFrame(
         [
             ["a", None, None],
@@ -339,30 +342,15 @@ def test_dataframe_to_tree_by_relation_data():
             ["c", "a", None],
             ["d", "b", None],
             ["e", "b", None],
-            ["f", "c", pd.Series(data=[2, 3, 4], index=list("ABC"))],
-            ["g", "e", 1],
-            ["h", "e", 2.4],
+            ["f", "c", data_items["a/c/f"]],
+            ["g", "e", data_items["a/b/e/g"]],
+            ["h", "e", data_items["a/b/e/h"]],
         ],
         columns=["child", "parent", "data"],
     )
     root = dataframe_to_tree_by_relation(relation_data)
-
-
-def test_dataframe_to_tree_by_relation_weight_data():
-    relation_data = pd.DataFrame(
-        [
-            ["a", None, None, None],
-            ["b", "a", 65, None],
-            ["c", "a", 60, None],
-            ["d", "b", 40, None],
-            ["e", "b", 35, None],
-            ["f", "c", None, 13.2],
-            ["g", "e", 10, 22],
-            ["h", "e", 11, pd.Series(data=[3, 4, 5], index=list("ABC"))],
-        ],
-        columns=["child", "parent", "weight", "data"],
-    )
-    root = dataframe_to_tree_by_relation(relation_data)
+    for full_path, data in data_items.items():
+        assert_data_items_are_equal(st.find_full_path(root, full_path).data, data)
 
 
 def test_polars_to_tree_type():
@@ -385,21 +373,27 @@ def test_polars_to_tree_type():
 
 
 def test_polars_to_tree_weight():
-    path_data = pl.DataFrame(
+    path_dict_ref = {
+        "a": {},
+        "a/b": {"weight": 65},
+        "a/c": {"weight": 60.1},
+        "a/b/d": {"weight": 40.4},
+        "a/b/e": {"weight": 35},
+        "a/c/f": {},
+        "a/b/e/g": {"weight": 10},
+        "a/b/e/h": {"weight": 6},
+    }
+    root_ref = dict_to_tree(path_dict_ref)
+    path_data_test = pl.DataFrame(
         [
-            ["a", None],
-            ["a/b", 65],
-            ["a/c", 60.1],
-            ["a/b/d", 40.4],
-            ["a/b/e", 35],
-            ["a/c/f", None],
-            ["a/b/e/g", 10],
-            ["a/b/e/h", 6],
+            [k, None if "weight" not in v.keys() else v["weight"]]
+            for k, v in path_dict_ref.items()
         ],
         schema=["PATH", "weight"],
         orient="row",
     )
-    root = polars_to_tree(path_data)
+    root_test = polars_to_tree(path_data_test)
+    assert_tree_weights_are_equal(root_test, root_ref)
 
 
 def test_polars_to_tree_data_raises_SchemaError():
@@ -416,25 +410,6 @@ def test_polars_to_tree_data_raises_SchemaError():
                 ["a/b/e/h", 2.4],
             ],
             schema=["PATH", "data"],
-            orient="row",
-        )
-        # root = polars_to_tree(path_data)
-
-
-def test_polars_to_tree_weight_data_raises_SchemaError():
-    with pytest.raises(pl.exceptions.SchemaError):
-        path_data = pl.DataFrame(
-            [
-                ["a", None, None],
-                ["a/b", 65, None],
-                ["a/c", 60, None],
-                ["a/b/d", 40, None],
-                ["a/b/e", 35, None],
-                ["a/c/f", None, None],
-                ["a/b/e/g", 10, 4.3],
-                ["a/b/e/h", 11, pd.Series(data=[3, 4, 5], index=list("ABC"))],
-            ],
-            schema=["PATH", "weight", "data"],
             orient="row",
         )
         # root = polars_to_tree(path_data)
@@ -460,21 +435,33 @@ def test_polars_to_tree_by_relation_type():
 
 
 def test_polars_to_tree_by_relation_weight():
-    relation_data = pl.DataFrame(
+    path_dict_ref = {
+        "a": {},
+        "a/b": {"weight": 65},
+        "a/c": {"weight": 60.1},
+        "a/b/d": {"weight": 40.4},
+        "a/b/e": {"weight": 35},
+        "a/c/f": {},
+        "a/b/e/g": {"weight": 10},
+        "a/b/e/h": {"weight": 6},
+    }
+    root_ref = dict_to_tree(path_dict_ref)
+    relation_data_test = pl.DataFrame(
         [
             ["a", None, None],
-            ["b", "a", 65],
-            ["c", "a", 60.1],
-            ["d", "b", 40.4],
-            ["e", "b", 35],
+            ["b", "a", path_dict_ref["a/b"]["weight"]],
+            ["c", "a", path_dict_ref["a/c"]["weight"]],
+            ["d", "b", path_dict_ref["a/b/d"]["weight"]],
+            ["e", "b", path_dict_ref["a/b/e"]["weight"]],
             ["f", "c", None],
-            ["g", "e", 10],
-            ["h", "e", 6],
+            ["g", "e", path_dict_ref["a/b/e/g"]["weight"]],
+            ["h", "e", path_dict_ref["a/b/e/h"]["weight"]],
         ],
         schema=["child", "parent", "weight"],
         orient="row",
     )
-    root = polars_to_tree_by_relation(relation_data)
+    root_test = polars_to_tree_by_relation(relation_data_test)
+    assert_tree_weights_are_equal(root_test, root_ref)
 
 
 def test_polars_to_tree_by_relation_data_raises_SchemaError():
@@ -496,32 +483,24 @@ def test_polars_to_tree_by_relation_data_raises_SchemaError():
         # root = polars_to_tree_by_relation(relation_data)
 
 
-def test_polars_to_tree_by_relation_weight_data_raises_SchemaError():
-    with pytest.raises(pl.exceptions.SchemaError):
-        relation_data = pl.DataFrame(
-            [
-                ["a", None, None, None],
-                ["b", "a", 65, None],
-                ["c", "a", 60, None],
-                ["d", "b", 40, None],
-                ["e", "b", 35, None],
-                ["f", "c", None, 13.2],
-                ["g", "e", 10, 22],
-                ["h", "e", 11, pd.Series(data=[3, 4, 5], index=list("ABC"))],
-            ],
-            schema=["child", "parent", "weight", "data"],
-            orient="row",
-        )
-        # root = polars_to_tree_by_relation(relation_data)
-
-
 def test_newick_to_tree_type():
     root = newick_to_tree("((d,e)b,c)a")
     assert isinstance(root, st.WeightedNode)
 
 
 def test_newick_to_tree_weight():
-    root = newick_to_tree("((d:40,e:35)b:65,c:60)a")
+    ref = {
+        "a": {},
+        "a/b": {"weight": 65},
+        "a/c": {"weight": 60},
+        "a/b/d": {"weight": 40},
+        "a/b/e": {"weight": 35},
+    }
+    root_ref = dict_to_tree(ref)
+    root_test = newick_to_tree(
+        f"((d:{ref['a/b/d']['weight']},e:{ref['a/b/e']['weight']})b:{ref['a/b']['weight']},c:{ref['a/c']['weight']})a"
+    )
+    assert_tree_weights_are_equal(root_test, root_ref)
 
 
 def test_bash_to_tree_type():
@@ -579,6 +558,7 @@ def test_file_to_tree_newick():
         root_file = file_to_tree(fn, tree_format="newick")
 
     assert_trees_are_equal(root_newick, root_file)
+    assert_tree_weights_are_equal(root_newick, root_file)
 
 
 def test_file_to_tree_bash():
@@ -606,55 +586,3 @@ def test_dir_to_tree_type():
     st_directory = Path(st.__file__).parent
     root = dir_to_tree(st_directory)
     assert isinstance(root, st.WeightedNode)
-
-
-if __name__ == "__main__":
-
-    test_str_to_tree_type()
-
-    test_list_to_tree_type()
-
-    test_list_to_tree_by_relation_type()
-
-    test_dict_to_tree_type()
-    test_dict_to_tree_weight()
-    test_dict_to_tree_data()
-    test_dict_to_tree_weight_data()
-
-    test_nested_dict_to_tree_type()
-    test_nested_dict_to_tree_weight()
-    test_nested_dict_to_tree_data()
-    test_nested_dict_to_tree_weight_data()
-
-    test_dataframe_to_tree_type()
-    test_dataframe_to_tree_weight()
-    test_dataframe_to_tree_data()
-    test_dataframe_to_tree_weight_data()
-
-    test_dataframe_to_tree_by_relation_type()
-    test_dataframe_to_tree_by_relation_weight()
-    test_dataframe_to_tree_by_relation_data()
-    test_dataframe_to_tree_by_relation_weight_data()
-
-    test_polars_to_tree_type()
-    test_polars_to_tree_weight()
-    test_polars_to_tree_data_raises_SchemaError()
-    test_polars_to_tree_weight_data_raises_SchemaError()
-
-    test_polars_to_tree_by_relation_type()
-    test_polars_to_tree_by_relation_weight()
-    test_polars_to_tree_by_relation_data_raises_SchemaError()
-    test_polars_to_tree_by_relation_weight_data_raises_SchemaError()
-
-    test_newick_to_tree_type()
-    test_newick_to_tree_weight()
-
-    test_bash_to_tree_type()
-
-    test_file_to_tree_str()
-    test_file_to_tree_newick()
-    test_file_to_tree_bash()
-
-    test_dir_to_tree_type()
-
-    print("Done.")
