@@ -968,13 +968,86 @@ def bash_to_tree(
     )
 
 
+def _remove_comments(
+    line: str, comment_char: str = "#", quote_ph: str = "__QUOTE__"
+) -> str:
+    """
+    Removes comments from a line of text while preserving quoted sections.
+
+    This function processes a given line of text by removing any content that follows
+    a specified comment character, except when the comment character is within
+    quoted text (either single or double quotes). The function handles unbalanced quotes
+    and uses a placeholder to temporarily replace quoted sections during processing.
+
+    Examples:
+        >>> _remove_comments('print("Hello # world") # this is a comment')
+        'print("Hello # world")'
+
+        >>> _remove_comments('code = "example"')
+        'code = "example"'
+
+        >>> _remove_comments("Unbalanced 'quotes here")
+        "Unbalanced 'quotes here"
+
+    Args:
+        line (str): The line of text to process.
+        comment_char (str): The character used to denote comments. Defaults to "#".
+        quote_ph (str): The placeholder string used to temporarily replace quoted sections.
+                        Defaults to "__QUOTE__". This string must not be present in the input 'line'.
+
+    Returns:
+        str: The line of text with comments removed, preserving the content within quotes.
+
+    Raises:
+        ValueError: If the 'line' contains both 'comment_char' and the reserved 'quote_ph' placeholder.
+    """
+    if comment_char not in line:
+        if quote_ph in line:
+            log.warning(
+                f"'line' contains the reserved placeholder 'quote_ph' = {quote_ph!r}. Using a different string is recommended."
+            )
+        if any([line.count("'") % 2 != 0, line.count('"') % 2 != 0]):
+            logging.warning(
+                "'line' contains unbalanced quotes without a comment character."
+            )
+        return line
+    if quote_ph in line:
+        raise ValueError(
+            f"'line' contains the reserved placeholder 'quote_ph' = {quote_ph!r}. Please use a different string."
+        )
+
+    has_breakline_char = line.endswith("\n")
+    quotes_pattern = r'(["\'])(.*?)(\1)'
+    quotes = ["".join(list(quote)) for quote in re.findall(quotes_pattern, line)]
+    line_with_placeholders = re.sub(quotes_pattern, quote_ph, line)
+    line_before_comment = line_with_placeholders.split(comment_char, 1)[0].rstrip()
+
+    if any(
+        [
+            line_before_comment.count("'") % 2 != 0,
+            line_before_comment.count('"') % 2 != 0,
+        ]
+    ):
+        logging.warning("Uncommented 'line' contains unbalanced quotes.")
+
+    for quote in quotes:
+        line_before_comment = line_before_comment.replace(quote_ph, quote, 1)
+
+    if has_breakline_char and not line_before_comment.endswith("\n"):
+        line_before_comment += "\n"
+
+    return line_before_comment
+
+
 def file_to_tree(
     file_name: str,
     tree_format: str = "bash",
     tree_format_kwargs: Dict[str, Any] = {},
     file_is_exploded: bool = True,
     file_has_comments: bool = True,
+    encoding: str = "utf-8",
     comment_char: str = "#",
+    quote_ph: str = "__QUOTE__",
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ) -> T:
     """Creates a tree structure from a file.
@@ -1075,7 +1148,9 @@ def file_to_tree(
         file_name: str,
         file_is_exploded: bool = True,
         file_has_comments: bool = True,
+        encoding: str = "utf-8",
         comment_char: str = "#",
+        quote_ph: str = "__QUOTE__",
     ) -> str:
         """Reads a file representing a tree structure and preprocesses it.
 
@@ -1092,50 +1167,27 @@ def file_to_tree(
         Returns:
             str: A preprocessed string representation of the tree structure.
         """
-
-        def remove_comments(line: str, comment_char: str = "#") -> str:
-            """Removes comments from a line of text.
-
-            This function checks for balanced single and double quotes in a line
-            of text and removes any comments that follow the specified comment
-            character, unless the comment character is within quoted text.
-
-            Args:
-                line (str): The line of text to process.
-                comment_char (str): The character used to denote comments. Defaults to "#".
-
-            Returns:
-                str: The line of text with comments removed, if any.
-            """
-            single_quotes_count = line.count("'")
-            double_quotes_count = line.count('"')
-
-            if single_quotes_count % 2 == 0 and double_quotes_count % 2 == 0:
-                return line.split(comment_char)[0].rstrip()
-            else:
-                return line.split(comment_char, 1)[0].rstrip()
-
-        with open(file_name, "r") as file:
+        with open(file_name, "r", encoding=encoding) as file:
             if file_has_comments:
                 lines = [
-                    remove_comments(line, comment_char=comment_char)
+                    _remove_comments(line, comment_char=comment_char, quote_ph=quote_ph)
                     for line in file.readlines()
                 ]
             else:
-                lines = [line for line in file.readlines()]
+                lines = file.readlines()
 
         if file_is_exploded:
             content = "".join(lines)
             quoted_text_pattern = re.compile(r'(["\'])(.*?)(\1)')
             quoted_texts = quoted_text_pattern.findall(content)
-            placeholder = "__QUOTE__"
+            placeholder = quote_ph
             placeholder_texts = quoted_text_pattern.sub(placeholder, content)
             cleaned_text = re.sub(r"\s+", "", placeholder_texts)
             for quote, text, quote_end in quoted_texts:
                 cleaned_text = cleaned_text.replace(placeholder, text, 1)
             return cleaned_text
         else:
-            return "\n".join(lines)
+            return "".join(lines)
 
     if "node_type" in tree_format_kwargs.keys():
         log.warning(
@@ -1150,7 +1202,9 @@ def file_to_tree(
                 file_name,
                 file_is_exploded=False,
                 file_has_comments=file_has_comments,
+                encoding=encoding,
                 comment_char=comment_char,
+                quote_ph=quote_ph,
             ),
             node_type=node_type,
             **tree_format_kwargs,
@@ -1162,7 +1216,9 @@ def file_to_tree(
                 file_name,
                 file_is_exploded=file_is_exploded,
                 file_has_comments=file_has_comments,
+                encoding=encoding,
                 comment_char=comment_char,
+                quote_ph=quote_ph,
             ),
             node_type=node_type,
             **tree_format_kwargs,
@@ -1174,7 +1230,9 @@ def file_to_tree(
                 file_name,
                 file_is_exploded=file_is_exploded,
                 file_has_comments=file_has_comments,
+                encoding=encoding,
                 comment_char=comment_char,
+                quote_ph=quote_ph,
             ),
             node_type=node_type,
             **tree_format_kwargs,
