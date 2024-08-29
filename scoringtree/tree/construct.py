@@ -958,7 +958,6 @@ def bash_to_tree(
         tree_string (str): Bash string to construct tree
         duplicate_name_allowed (bool): indicator if nodes with duplicate 'Node' name is allowed, defaults to True
         node_type (Type[T]): node type of tree to be created, defaults to 'WeightedNode'
-
     """
     assert_length_not_empty(bash_string, "Bash string", "bash_string")
     return list_to_tree(
