@@ -14,3 +14,6 @@ format:
 	isort .
 
 check: lint test
+
+pre-commit:
+	pre-commit run --all-files
