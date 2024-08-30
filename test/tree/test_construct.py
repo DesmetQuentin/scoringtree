@@ -6,61 +6,69 @@ import pandas as pd
 import polars as pl
 import pytest
 
-import scoringtree as st
-from scoringtree.tree.construct import (
-    _remove_comments,
-    bash_to_tree,
-    dataframe_to_tree,
-    dataframe_to_tree_by_relation,
-    dict_to_tree,
-    dir_to_tree,
-    file_to_tree,
-    list_to_tree,
-    list_to_tree_by_relation,
-    nested_dict_to_tree,
-    newick_to_tree,
-    polars_to_tree,
-    polars_to_tree_by_relation,
-    str_to_tree,
+from scoringtree import WeightedNode, find_full_path, preorder_iter
+from scoringtree.tree import construct
+
+from .bigtree_assertions import (
+    assert_tree_structure_basenode_root,
+    assert_tree_structure_node_root,
+    assert_tree_structure_phylogenetic,
+    assert_tree_structure_phylogenetic_attr,
+    assert_tree_structure_weightednode_root_attr,
 )
 
 
-def trees_are_equal(root1, root2):
-    nodes1 = [node.name for node in st.preorder_iter(root1)]
-    nodes2 = [node.name for node in st.preorder_iter(root2)]
-    return nodes1 == nodes2
+def assert_trees_are_equal(root1, root2):
+    nodes1 = [node.name for node in preorder_iter(root1)]
+    nodes2 = [node.name for node in preorder_iter(root2)]
+    assert nodes1 == nodes2
 
 
-def tree_weights_are_equal(root1, root2):
-    weights1 = [node.weight for node in st.preorder_iter(root1)]
-    weights2 = [node.weight for node in st.preorder_iter(root2)]
-    return weights1 == weights2
+def assert_tree_in_list(root, list_of_roots):
+    nodes = [node.name for node in preorder_iter(root)]
+    list_of_nodes = [[node.name for node in preorder_iter(r)] for r in list_of_roots]
+    assert nodes in list_of_nodes
 
 
-def data_types_are_equal(data1, data2):
-    return type(data1) is type(data2)
+def assert_tree_weights_are_equal(root1, root2):
+    weights1 = [node.weight for node in preorder_iter(root1)]
+    weights2 = [node.weight for node in preorder_iter(root2)]
+    assert weights1 == weights2
 
 
-def data_items_are_equal(data1, data2):
-    return type(data1) is type(data2)
-    if isinstance(data1, pd.Series) or isinstance(data2, pd.Series):
-        return (data1.values == data2.values).all()
+def assert_data_items_are_equal(data1, data2):
+    assert type(data1) is type(data2)
+    if isinstance(data1, pd.Series):
+        assert (data1.values == data2.values).all()
     else:
-        return data1 == data2
+        assert data1 == data2
+
+
+def sort_children(root):
+    children = root.children
+    children_names = [child.name for child in children]
+    children_names_sorted = sorted(children_names)
+    new_children = tuple(
+        children[i]
+        for i in [children_names.index(child) for child in children_names_sorted]
+    )
+    res = root.copy()
+    res.children = new_children
+    return res
 
 
 class TestStrToTree:
     def test_type(self):
         tree_str = "a\n├── b\n│   ├── d\n│   └── e\n│       ├── g\n│       └── h\n└── c\n    └── f"
-        root = str_to_tree(tree_str, tree_prefix_list=["├──", "└──"])
-        assert isinstance(root, st.WeightedNode)
+        root = construct.str_to_tree(tree_str, tree_prefix_list=["├──", "└──"])
+        assert isinstance(root, WeightedNode)
 
 
 class TestListToTree:
     def test_type(self):
         path_list = ["a/b", "a/c", "a/b/d", "a/b/e", "a/c/f", "a/b/e/g", "a/b/e/h"]
-        root = list_to_tree(path_list)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.list_to_tree(path_list)
+        assert isinstance(root, WeightedNode)
 
 
 class TestListToTreeByRelation:
@@ -74,8 +82,8 @@ class TestListToTreeByRelation:
             ("e", "g"),
             ("e", "h"),
         ]
-        root = list_to_tree_by_relation(relations_list)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.list_to_tree_by_relation(relations_list)
+        assert isinstance(root, WeightedNode)
 
 
 class TestDictToTree:
@@ -90,8 +98,8 @@ class TestDictToTree:
             "a/b/e/g": {"age": 10},
             "a/b/e/h": {"age": 6},
         }
-        root = dict_to_tree(path_dict)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.dict_to_tree(path_dict)
+        assert isinstance(root, WeightedNode)
 
     def test_weight(self):
         path_dict_test = {
@@ -104,7 +112,7 @@ class TestDictToTree:
             "a/b/e/g": {"weight": 10},
             "a/b/e/h": {"weight": 6},
         }
-        root_test = dict_to_tree(path_dict_test)
+        actual = construct.dict_to_tree(path_dict_test)
         path_dict_ref = {
             "a": {},
             "a/b": {},
@@ -115,11 +123,11 @@ class TestDictToTree:
             "a/b/e/g": {},
             "a/b/e/h": {},
         }
-        root_ref = dict_to_tree(path_dict_ref)
+        expected = construct.dict_to_tree(path_dict_ref)
         for full_path, attrs in path_dict_test.items():
             if "weight" in attrs.keys():
-                st.find_full_path(root_ref, full_path).weight = attrs["weight"]
-        assert tree_weights_are_equal(root_test, root_ref)
+                find_full_path(expected, full_path).weight = attrs["weight"]
+        assert_tree_weights_are_equal(actual, expected)
 
     def test_data(self):
         path_dict = {
@@ -132,14 +140,11 @@ class TestDictToTree:
             "a/b/e/g": {"data": 1},
             "a/b/e/h": {"data": 2.4},
         }
-        root = dict_to_tree(path_dict)
+        root = construct.dict_to_tree(path_dict)
         for full_path, attrs in path_dict.items():
             if "data" in attrs.keys():
-                assert data_types_are_equal(
-                    st.find_full_path(root, full_path).data, attrs["data"]
-                )
-                assert data_items_are_equal(
-                    st.find_full_path(root, full_path).data, attrs["data"]
+                assert_data_items_are_equal(
+                    find_full_path(root, full_path).data, attrs["data"]
                 )
 
 
@@ -165,8 +170,8 @@ class TestNestedDictToTree:
                 },
             ],
         }
-        root = nested_dict_to_tree(path_dict)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.nested_dict_to_tree(path_dict)
+        assert isinstance(root, WeightedNode)
 
     def test_weight(self):
         path_dict_test = {
@@ -189,7 +194,7 @@ class TestNestedDictToTree:
                 },
             ],
         }
-        root_test = nested_dict_to_tree(path_dict_test)
+        actual = construct.nested_dict_to_tree(path_dict_test)
         path_dict_ref = {
             "a": {"weight": path_dict_test["weight"]},
             "a/b": {"weight": path_dict_test["children"][0]["weight"]},
@@ -201,8 +206,8 @@ class TestNestedDictToTree:
                 ]
             },
         }
-        root_ref = dict_to_tree(path_dict_ref)
-        assert tree_weights_are_equal(root_test, root_ref)
+        expected = construct.dict_to_tree(path_dict_ref)
+        assert_tree_weights_are_equal(actual, expected)
 
     def test_data(self):
         path_dict = {
@@ -231,13 +236,9 @@ class TestNestedDictToTree:
                 },
             ],
         }
-        root = nested_dict_to_tree(path_dict)
-        assert data_types_are_equal(
-            st.find_full_path(root, "a/c/f").data,
-            path_dict["children"][1]["children"][0]["data"],
-        )
-        assert data_items_are_equal(
-            st.find_full_path(root, "a/c/f").data,
+        root = construct.nested_dict_to_tree(path_dict)
+        assert_data_items_are_equal(
+            find_full_path(root, "a/c/f").data,
             path_dict["children"][1]["children"][0]["data"],
         )
 
@@ -257,8 +258,8 @@ class TestDataframeToTree:
             ],
             columns=["PATH", "age"],
         )
-        root = dataframe_to_tree(path_data)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.dataframe_to_tree(path_data)
+        assert isinstance(root, WeightedNode)
 
     def test_weight(self):
         path_dict_ref = {
@@ -271,7 +272,7 @@ class TestDataframeToTree:
             "a/b/e/g": {"weight": 10},
             "a/b/e/h": {"weight": 6},
         }
-        root_ref = dict_to_tree(path_dict_ref)
+        expected = construct.dict_to_tree(path_dict_ref)
         path_data_test = pd.DataFrame(
             [
                 [k, None if "weight" not in v.keys() else v["weight"]]
@@ -279,8 +280,8 @@ class TestDataframeToTree:
             ],
             columns=["PATH", "weight"],
         )
-        root_test = dataframe_to_tree(path_data_test)
-        assert tree_weights_are_equal(root_test, root_ref)
+        actual = construct.dataframe_to_tree(path_data_test)
+        assert_tree_weights_are_equal(actual, expected)
 
     def test_data(self):
         data_items = {
@@ -301,10 +302,9 @@ class TestDataframeToTree:
             ],
             columns=["PATH", "data"],
         )
-        root = dataframe_to_tree(path_data)
+        root = construct.dataframe_to_tree(path_data)
         for full_path, data in data_items.items():
-            assert data_types_are_equal(st.find_full_path(root, full_path).data, data)
-            assert data_items_are_equal(st.find_full_path(root, full_path).data, data)
+            assert_data_items_are_equal(find_full_path(root, full_path).data, data)
 
 
 class TestDataframeToTreeByRelation:
@@ -322,8 +322,8 @@ class TestDataframeToTreeByRelation:
             ],
             columns=["child", "parent", "age"],
         )
-        root = dataframe_to_tree_by_relation(relation_data)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.dataframe_to_tree_by_relation(relation_data)
+        assert isinstance(root, WeightedNode)
 
     def test_weight(self):
         path_dict_ref = {
@@ -336,7 +336,7 @@ class TestDataframeToTreeByRelation:
             "a/b/e/g": {"weight": 10},
             "a/b/e/h": {"weight": 6},
         }
-        root_ref = dict_to_tree(path_dict_ref)
+        expected = construct.dict_to_tree(path_dict_ref)
         relation_data_test = pd.DataFrame(
             [
                 ["a", None, None],
@@ -350,8 +350,8 @@ class TestDataframeToTreeByRelation:
             ],
             columns=["child", "parent", "weight"],
         )
-        root_test = dataframe_to_tree_by_relation(relation_data_test)
-        assert tree_weights_are_equal(root_test, root_ref)
+        actual = construct.dataframe_to_tree_by_relation(relation_data_test)
+        assert_tree_weights_are_equal(actual, expected)
 
     def test_data(self):
         data_items = {
@@ -372,10 +372,9 @@ class TestDataframeToTreeByRelation:
             ],
             columns=["child", "parent", "data"],
         )
-        root = dataframe_to_tree_by_relation(relation_data)
+        root = construct.dataframe_to_tree_by_relation(relation_data)
         for full_path, data in data_items.items():
-            assert data_types_are_equal(st.find_full_path(root, full_path).data, data)
-            assert data_items_are_equal(st.find_full_path(root, full_path).data, data)
+            assert_data_items_are_equal(find_full_path(root, full_path).data, data)
 
 
 class TestPolarsToTree:
@@ -394,8 +393,8 @@ class TestPolarsToTree:
             schema=["PATH", "age"],
             orient="row",
         )
-        root = polars_to_tree(path_data)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.polars_to_tree(path_data)
+        assert isinstance(root, WeightedNode)
 
     def test_weight(self):
         path_dict_ref = {
@@ -408,7 +407,7 @@ class TestPolarsToTree:
             "a/b/e/g": {"weight": 10},
             "a/b/e/h": {"weight": 6},
         }
-        root_ref = dict_to_tree(path_dict_ref)
+        expected = construct.dict_to_tree(path_dict_ref)
         path_data_test = pl.DataFrame(
             [
                 [k, None if "weight" not in v.keys() else v["weight"]]
@@ -417,12 +416,12 @@ class TestPolarsToTree:
             schema=["PATH", "weight"],
             orient="row",
         )
-        root_test = polars_to_tree(path_data_test)
-        assert tree_weights_are_equal(root_test, root_ref)
+        actual = construct.polars_to_tree(path_data_test)
+        assert_tree_weights_are_equal(actual, expected)
 
     def test_data_raises_SchemaError(self):
         with pytest.raises(pl.exceptions.SchemaError):
-            path_data = pl.DataFrame(
+            pl.DataFrame(
                 [
                     ["a", None],
                     ["a/b", None],
@@ -436,7 +435,6 @@ class TestPolarsToTree:
                 schema=["PATH", "data"],
                 orient="row",
             )
-            del path_data
 
 
 class TestPolarsToTreeByRelation:
@@ -455,8 +453,8 @@ class TestPolarsToTreeByRelation:
             schema=["child", "parent", "age"],
             orient="row",
         )
-        root = polars_to_tree_by_relation(relation_data)
-        assert isinstance(root, st.WeightedNode)
+        root = construct.polars_to_tree_by_relation(relation_data)
+        assert isinstance(root, WeightedNode)
 
     def test_weight(self):
         path_dict_ref = {
@@ -469,7 +467,7 @@ class TestPolarsToTreeByRelation:
             "a/b/e/g": {"weight": 10},
             "a/b/e/h": {"weight": 6},
         }
-        root_ref = dict_to_tree(path_dict_ref)
+        expected = construct.dict_to_tree(path_dict_ref)
         relation_data_test = pl.DataFrame(
             [
                 ["a", None, None],
@@ -484,12 +482,12 @@ class TestPolarsToTreeByRelation:
             schema=["child", "parent", "weight"],
             orient="row",
         )
-        root_test = polars_to_tree_by_relation(relation_data_test)
-        assert tree_weights_are_equal(root_test, root_ref)
+        actual = construct.polars_to_tree_by_relation(relation_data_test)
+        assert_tree_weights_are_equal(actual, expected)
 
     def test_data_raises_SchemaError(self):
         with pytest.raises(pl.exceptions.SchemaError):
-            relation_data = pl.DataFrame(
+            pl.DataFrame(
                 [
                     ["a", None, None],
                     ["b", "a", None],
@@ -503,13 +501,198 @@ class TestPolarsToTreeByRelation:
                 schema=["child", "parent", "data"],
                 orient="row",
             )
-            del relation_data
 
 
 class TestNewickToTree:
+    """This test class is for most of it a copy of bigtree's."""
+
+    newick_str = "((d,(g,h)e)b,(f)c)a"
+    newick_str_with_attr = "((d[&&NHX:age=40],(g[&&NHX:age=10],h[&&NHX:age=6])e[&&NHX:age=35])b[&&NHX:age=65],(f[&&NHX:age=38])c[&&NHX:age=60])a[&&NHX:age=90]"
+
+    def tearDown(self):
+        self.newick_str = None
+        self.newick_str_with_attr = None
+
+    def test_newick_to_tree(self):
+        root = construct.newick_to_tree(self.newick_str)
+        assert_tree_structure_basenode_root(root)
+
+    def test_newick_to_tree_empty_error(self):
+        with pytest.raises(ValueError) as exc_info:
+            construct.newick_to_tree("")
+        assert str(exc_info.value) == (
+            "Tree string does not contain any data, check `tree_string`"  # <- bigtree's 'Constants.ERROR_NODE_STRING_EMPTY'
+        )
+
+    def test_newick_to_tree_bracket_error(self):
+        newick_strs_error = [
+            (
+                "((d:40[age=4(0],(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                12,
+            ),  # NewickCharacter.OPEN_BRACKET, state
+            (
+                "((d:(40,(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                4,
+            ),  # NewickCharacter.OPEN_BRACKET, current_node
+            (
+                "((d(:40,(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                3,
+            ),  # NewickCharacter.OPEN_BRACKET, cumulative_string
+            (
+                "((d:40[age=),(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                11,
+            ),  # NewickCharacter.CLOSE_BRACKET, state
+            (
+                "((d]:40,(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                3,
+            ),  # NewickCharacter.ATTR_END, state
+            (
+                "((d=:40,(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                3,
+            ),  # NewickCharacter.ATTR_KEY_VALUE, state
+            (
+                "((d:40[=,(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                7,
+            ),  # NewickCharacter.ATTR_KEY_VALUE, cumulative_string
+            (
+                "(('d:40[age=40],(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                2,
+            ),  # NewickCharacter.ATTR_QUOTE, no end quote
+            (
+                "((d:40[a:ge=40],(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                8,
+            ),  # NewickCharacter.SEP, state
+            (
+                "((d::40[age=40],(g:10,h:6)e:35)b:65,(f:38)c:60)a:90",
+                4,
+            ),  # NewickCharacter.SEP, current_node
+            (
+                "((d:40,(g:10,h:6)e:35)b:65,(f:38)c:60",
+                37,
+            ),  # final depth
+        ]
+        # for newick_str, error_idx in newick_strs_error:  # <- commented here
+        for newick_str in [newick[0] for newick in newick_strs_error]:
+            # with pytest.raises(ValueError) as exc_info:  # <- commented here
+            with pytest.raises(ValueError):
+                construct.newick_to_tree(newick_str)
+            # assert str(exc_info.value) == Constants.ERROR_NODE_NEWICK_NOT_CLOSED.format(index=error_idx)  # <- commented here
+
+    def test_newick_to_tree_length(self):
+        newick_str_length = "((d:40,(g:10,h:6)e:35)b:65,(f:38)c:60)a:90"
+        root = construct.newick_to_tree(newick_str_length, length_attr="age")
+        assert_tree_structure_basenode_root(root)
+        assert_tree_structure_weightednode_root_attr(root)  # <- modified here
+        assert_tree_structure_node_root(root)
+
+    def test_newick_to_tree_attr(self):
+        root = construct.newick_to_tree(self.newick_str_with_attr)
+        assert_tree_structure_basenode_root(root)
+        assert_tree_structure_weightednode_root_attr(  # <- modified here
+            root,
+            a=("a", "90"),
+            b=("b", "65"),
+            c=("c", "60"),
+            d=("d", "40"),
+            e=("e", "35"),
+            f=("f", "38"),
+            g=("g", "10"),
+            h=("h", "6"),
+        )
+        assert_tree_structure_node_root(root)
+
+    def test_newick_to_tree_attr_no_prefix(self):
+        newick_str_no_attr_prefix = "((d[age=40],(g[age=10],h[age=6])e[age=35])b[age=65],(f[age=38])c[age=60])a[age=90]"
+        root = construct.newick_to_tree(newick_str_no_attr_prefix, attr_prefix="")
+        assert_tree_structure_basenode_root(root)
+        assert_tree_structure_weightednode_root_attr(  # <- modified here
+            root,
+            a=("a", "90"),
+            b=("b", "65"),
+            c=("c", "60"),
+            d=("d", "40"),
+            e=("e", "35"),
+            f=("f", "38"),
+            g=("g", "10"),
+            h=("h", "6"),
+        )
+        assert_tree_structure_node_root(root)
+
+    def test_newick_to_tree_quote_name(self):
+        newick_str_no_attr_prefix = "((d[age=40],('(g)'[age=10],h[age=6])e[age=35])b[age=65],(f[age=38])c[age=60])a[age=90]"
+        root = construct.newick_to_tree(newick_str_no_attr_prefix, attr_prefix="")
+        assert_tree_structure_basenode_root(root)
+        assert_tree_structure_weightednode_root_attr(  # <- modified here
+            root,
+            a=("a", "90"),
+            b=("b", "65"),
+            c=("c", "60"),
+            d=("d", "40"),
+            e=("e", "35"),
+            f=("f", "38"),
+            g=("(g)", "10"),
+            h=("h", "6"),
+        )
+        assert_tree_structure_node_root(root, g="/a/b/e/(g)")
+
+    def test_newick_to_tree_quote_attr_name(self):
+        newick_str_no_attr_prefix = "((d[age=40],(g['(age)'=10],h[age=6])e[age=35])b[age=65],(f[age=38])c[age=60])a[age=90]"
+        root = construct.newick_to_tree(newick_str_no_attr_prefix, attr_prefix="")
+        assert_tree_structure_basenode_root(root)
+        assert_tree_structure_node_root(root)
+
+    def test_newick_to_tree_quote_attr_value(self):
+        newick_str_no_attr_prefix = "((d[age=40],(g[age='[10]'],h[age=6])e[age=35])b[age=65],(f[age=38])c[age=60])a[age=90]"
+        root = construct.newick_to_tree(newick_str_no_attr_prefix, attr_prefix="")
+        assert_tree_structure_basenode_root(root)
+        assert_tree_structure_weightednode_root_attr(  # <- modified here
+            root,
+            a=("a", "90"),
+            b=("b", "65"),
+            c=("c", "60"),
+            d=("d", "40"),
+            e=("e", "35"),
+            f=("f", "38"),
+            g=("g", "[10]"),
+            h=("h", "6"),
+        )
+        assert_tree_structure_node_root(root)
+
+    def test_newick_to_tree_phylogenetic(self):
+        newick_str_phylogenetic = "(((ADH2:0.1[&&NHX:S=human:E=1.1.1.1],ADH1:0.11[&&NHX:S=human:E=1.1.1.1]):0.05[&&NHX:S=Primates:E=1.1.1.1:D=Y:B=100],ADHY:0.1[&&NHX:S=nematode:E=1.1.1.1],ADHX:0.12[&&NHX:S=insect:E=1.1.1.1]):0.1[&&NHX:S=Metazoa:E=1.1.1.1:D=N],(ADH4:0.09[&&NHX:S=yeast:E=1.1.1.1],ADH3:0.13[&&NHX:S=yeast:E=1.1.1.1],ADH2:0.12[&&NHX:S=yeast:E=1.1.1.1],ADH1:0.11[&&NHX:S=yeast:E=1.1.1.1]):0.1[&&NHX:S=Fungi])[&&NHX:E=1.1.1.1:D=N]"
+        root = construct.newick_to_tree(newick_str_phylogenetic, length_attr="length")
+        assert_tree_structure_phylogenetic(root)
+        assert_tree_structure_phylogenetic_attr(root)
+
+    def test_newick_to_tree_phylogenetic_no_length_attr(self):
+        newick_str_phylogenetic = "(((ADH2:0.1[&&NHX:S=human:E=1.1.1.1],ADH1:0.11[&&NHX:S=human:E=1.1.1.1]):0.05[&&NHX:S=Primates:E=1.1.1.1:D=Y:B=100],ADHY:0.1[&&NHX:S=nematode:E=1.1.1.1],ADHX:0.12[&&NHX:S=insect:E=1.1.1.1]):0.1[&&NHX:S=Metazoa:E=1.1.1.1:D=N],(ADH4:0.09[&&NHX:S=yeast:E=1.1.1.1],ADH3:0.13[&&NHX:S=yeast:E=1.1.1.1],ADH2:0.12[&&NHX:S=yeast:E=1.1.1.1],ADH1:0.11[&&NHX:S=yeast:E=1.1.1.1]):0.1[&&NHX:S=Fungi])[&&NHX:E=1.1.1.1:D=N]"
+        root = construct.newick_to_tree(newick_str_phylogenetic)
+        assert_tree_structure_phylogenetic(root)
+        assert_tree_structure_phylogenetic_attr(root, attrs=["B", "D", "E", "S"])
+
+    def test_newick_to_tree_invalid_character_error(self):
+        newick_strs_error = [
+            (
+                """((d,(g,h)e)b,(f)c)"'a'\"""",
+                19,
+            ),  # NewickCharacter.ATTR_QUOTE, wrong order of bracket (name)
+            (
+                """((d,(g,h)e)b,(f[age="'38'"])c)a""",
+                21,
+            ),  # NewickCharacter.ATTR_QUOTE, wrong order of bracket (attr value)
+        ]
+        # for newick_str, error_idx in newick_strs_error:  # <- commented here
+        for newick_str in [newick[0] for newick in newick_strs_error]:
+            # with pytest.raises(ValueError) as exc_info:  # <- commented here
+            with pytest.raises(ValueError):
+                construct.newick_to_tree(newick_str)
+            # assert str(exc_info.value) == Constants.ERROR_NODE_NEWICK_NOT_CLOSED.format(index=error_idx)  # <- commented here
+
+
+class TestAddedValueNewickToTree:
     def test_type(self):
-        root = newick_to_tree("((d,e)b,c)a")
-        assert isinstance(root, st.WeightedNode)
+        root = construct.newick_to_tree("((d,e)b,c)a")
+        assert isinstance(root, WeightedNode)
 
     def test_weight(self):
         ref = {
@@ -519,60 +702,65 @@ class TestNewickToTree:
             "a/b/d": {"weight": 40},
             "a/b/e": {"weight": 35},
         }
-        root_ref = dict_to_tree(ref)
-        root_test = newick_to_tree(
+        expected = construct.dict_to_tree(ref)
+        actual = construct.newick_to_tree(
             f"((d:{ref['a/b/d']['weight']},e:{ref['a/b/e']['weight']})b:{ref['a/b']['weight']},c:{ref['a/c']['weight']})a"
         )
-        assert tree_weights_are_equal(root_test, root_ref)
+        assert_tree_weights_are_equal(actual, expected)
 
 
 class TestBashToTree:
     def test_type(self):
-        root = bash_to_tree("a/{b/{d,e},c}")
-        assert isinstance(root, st.WeightedNode)
+        root = construct.bash_to_tree("a/{b/{d,e},c}")
+        assert isinstance(root, WeightedNode)
 
     def test_structure(self):
-        root_test = bash_to_tree("a/{b/{d,e},c}")
-        root_ref = newick_to_tree("((d,e)b,c)a")
-        assert trees_are_equal(root_test, root_ref)
+        actual = construct.bash_to_tree("a/{b/{d,e},c}")
+        expected = construct.newick_to_tree("((d,e)b,c)a")
+        assert_trees_are_equal(actual, expected)
 
 
 class TestRemoveComments:
     def test_nocomment(self):
         line = "no comment"
-        res = _remove_comments(line)
-        assert res == line
+        actual = construct._remove_comments(line)
+        expected = line
+        assert actual == expected
 
     def test_nocomment_quoteph(self):
         line = "no comment __QUOTE__"
-        res = _remove_comments(line, quote_ph="__QUOTE__")
-        assert res == line
+        actual = construct._remove_comments(line, quote_ph="__QUOTE__")
+        expected = line
+        assert actual == expected
 
     def test_nocomment_unpaired(self):
         line = "no 'comment"
-        res = _remove_comments(line)
-        assert res == line
+        actual = construct._remove_comments(line)
+        expected = line
+        assert actual == expected
 
     def test_quoteph_raises_ValueError(self):
         line = "line with __QUOTE__ # comment"
         with pytest.raises(ValueError):
-            res = _remove_comments(line)
-            del res
+            construct._remove_comments(line)
 
     def test_unpaired(self):
         line = "line '#\" comment"
-        res = _remove_comments(line)
-        assert res == "line '"
+        actual = construct._remove_comments(line)
+        expected = "line '"
+        assert actual == expected
 
     def test_as_expected(self):
         line = "line 'quoted'   # comment 'quoted'       "
-        res = _remove_comments(line)
-        assert res == "line 'quoted'"
+        actual = construct._remove_comments(line)
+        expected = "line 'quoted'"
+        assert actual == expected
 
     def test_as_expected_commented_commentchar(self):
         line = "line 'quoted'   \"#\" fake comment # actual comment 'quoted'       "
-        res = _remove_comments(line)
-        assert res == "line 'quoted'   \"#\" fake comment"
+        actual = construct._remove_comments(line)
+        expected = "line 'quoted'   \"#\" fake comment"
+        assert actual == expected
 
 
 class TestFileToTree:
@@ -582,7 +770,7 @@ class TestFileToTree:
         )
 
         tree_str = "a\n├── b\n│   ├── d\n│   └── e\n│       ├── g\n│       └── h\n└── c\n    └── f"
-        root_str = str_to_tree(tree_str, **tree_format_kwargs)
+        expected = construct.str_to_tree(tree_str, **tree_format_kwargs)
 
         with tempfile.TemporaryDirectory() as d:
             fn = os.path.join(d, "tmp.txt")
@@ -598,14 +786,14 @@ class TestFileToTree:
             ]
             with open(fn, "w", encoding="utf-8") as f:
                 f.writelines(lines)
-            root_file = file_to_tree(
+            actual = construct.file_to_tree(
                 fn, tree_format="str", tree_format_kwargs=tree_format_kwargs
             )
 
-        assert trees_are_equal(root_str, root_file)
+        assert_trees_are_equal(actual, expected)
 
     def test_structure_newick(self):
-        root_newick = newick_to_tree("((d,e)b,c)a")
+        expected = construct.newick_to_tree("((d,e)b,c)a")
 
         with tempfile.TemporaryDirectory() as d:
             fn = os.path.join(d, "tmp.txt")
@@ -620,12 +808,12 @@ class TestFileToTree:
             ]
             with open(fn, "w") as f:
                 f.writelines(lines)
-            root_file = file_to_tree(fn, tree_format="newick")
+            actual = construct.file_to_tree(fn, tree_format="newick")
 
-        assert trees_are_equal(root_newick, root_file)
+        assert_trees_are_equal(actual, expected)
 
     def test_weight_newick(self):
-        root_newick = newick_to_tree("((d:40,e:35)b:65,c:60)a")
+        expected = construct.newick_to_tree("((d:40,e:35)b:65,c:60)a")
 
         with tempfile.TemporaryDirectory() as d:
             fn = os.path.join(d, "tmp.txt")
@@ -640,12 +828,12 @@ class TestFileToTree:
             ]
             with open(fn, "w") as f:
                 f.writelines(lines)
-            root_file = file_to_tree(fn, tree_format="newick")
+            actual = construct.file_to_tree(fn, tree_format="newick")
 
-        assert tree_weights_are_equal(root_newick, root_file)
+        assert_tree_weights_are_equal(actual, expected)
 
     def test_structure_bash(self):
-        root_bash = bash_to_tree("a/{b/{d,e},c}")
+        expected = construct.bash_to_tree("a/{b/{d,e},c}")
 
         with tempfile.TemporaryDirectory() as d:
             fn = os.path.join(d, "tmp.txt")
@@ -660,12 +848,12 @@ class TestFileToTree:
             ]
             with open(fn, "w") as f:
                 f.writelines(lines)
-            root_file = file_to_tree(fn, tree_format="bash")
+            actual = construct.file_to_tree(fn, tree_format="bash")
 
-        assert trees_are_equal(root_bash, root_file)
+        assert_trees_are_equal(actual, expected)
 
     def test_nocomment(self):
-        root_bash = bash_to_tree("a/{b/{d,e},c}")
+        expected = construct.bash_to_tree("a/{b/{d,e},c}")
 
         with tempfile.TemporaryDirectory() as d:
             fn = os.path.join(d, "tmp.txt")
@@ -680,12 +868,14 @@ class TestFileToTree:
             ]
             with open(fn, "w") as f:
                 f.writelines(lines)
-            root_file = file_to_tree(fn, tree_format="bash", file_has_comments=False)
+            actual = construct.file_to_tree(
+                fn, tree_format="bash", file_has_comments=False
+            )
 
-        assert trees_are_equal(root_bash, root_file)
+        assert_trees_are_equal(actual, expected)
 
     def test_withquotes(self):
-        root_bash = bash_to_tree("a/{b/{d d,e},c}")
+        expected = construct.bash_to_tree("a/{b/{d d,e},c}")
 
         with tempfile.TemporaryDirectory() as d:
             fn = os.path.join(d, "tmp.txt")
@@ -700,12 +890,12 @@ class TestFileToTree:
             ]
             with open(fn, "w") as f:
                 f.writelines(lines)
-            root_file = file_to_tree(fn, tree_format="bash")
+            actual = construct.file_to_tree(fn, tree_format="bash")
 
-        assert trees_are_equal(root_bash, root_file)
+        assert_trees_are_equal(actual, expected)
 
     def test_nodetype_in_treeformatkwargs(self):
-        root_bash = bash_to_tree("a/{b/{d,e},c}")
+        expected = construct.bash_to_tree("a/{b/{d,e},c}")
 
         with tempfile.TemporaryDirectory() as d:
             fn = os.path.join(d, "tmp.txt")
@@ -720,13 +910,13 @@ class TestFileToTree:
             ]
             with open(fn, "w") as f:
                 f.writelines(lines)
-            root_file = file_to_tree(
+            actual = construct.file_to_tree(
                 fn,
                 tree_format="bash",
-                tree_format_kwargs=dict(node_type=st.WeightedNode),
+                tree_format_kwargs=dict(node_type=WeightedNode),
             )
 
-        assert trees_are_equal(root_bash, root_file)
+        assert_trees_are_equal(actual, expected)
 
     def test_wrong_treeformat_raises_ValueError(self):
         with pytest.raises(ValueError):
@@ -743,39 +933,87 @@ class TestFileToTree:
                 ]
                 with open(fn, "w") as f:
                     f.writelines(lines)
-                root_file = file_to_tree(fn, tree_format="mistake")
-                del root_file
+                construct.file_to_tree(fn, tree_format="mistake")
 
 
 class TestDirToTree:
     def test_type(self):
-        st_directory = Path(st.__file__).parent
-        root = dir_to_tree(st_directory)
-        assert isinstance(root, st.WeightedNode)
+        st_directory = Path(__file__).parent.parent
+        root = construct.dir_to_tree(st_directory)
+        assert isinstance(root, WeightedNode)
 
     def test_structure(self):
-        def sort_children(root):
-            children = root.children
-            children_names = [child.name for child in children]
-            children_names_sorted = sorted(children_names)
-            new_children = tuple(
-                children[i]
-                for i in [
-                    children_names.index(child) for child in children_names_sorted
-                ]
-            )
-            res = root.copy()
-            res.children = new_children
-            return res
-
-        st_directory = Path(st.__file__).parent
-        root_test = sort_children(dir_to_tree(st_directory))
-        root_ref = sort_children(bash_to_tree("scoringtree/{score,tree,utils}"))
-        root_ref__pycache__ = sort_children(
-            bash_to_tree(
-                "scoringtree/{score/__pycache__,tree/__pycache__,utils/__pycache__,__pycache__}"
-            )
+        test_directory = Path(__file__).parent.parent
+        actual = sort_children(construct.dir_to_tree(test_directory))
+        expected_list = [
+            sort_children(construct.bash_to_tree("test/{score,tree,utils}"))
+        ]
+        expected_list.extend(
+            [
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{__pycache__,score/__pycache__,tree/__pycache__,utils/__pycache__}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{__pycache__,score,tree/__pycache__,utils/__pycache__}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{__pycache__,score/__pycache__,tree,utils/__pycache__}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{__pycache__,score/__pycache__,tree/__pycache__,utils}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{__pycache__,score,tree,utils/__pycache__}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{__pycache__,score/__pycache__,tree,utils}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{__pycache__,score,tree/__pycache__,utils}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{score/__pycache__,tree/__pycache__,utils/__pycache__}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{score,tree/__pycache__,utils/__pycache__}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{score/__pycache__,tree,utils/__pycache__}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree(
+                        "test/{score/__pycache__,tree/__pycache__,utils}"
+                    )
+                ),
+                sort_children(
+                    construct.bash_to_tree("test/{score,tree,utils/__pycache__}")
+                ),
+                sort_children(
+                    construct.bash_to_tree("test/{score/__pycache__,tree,utils}")
+                ),
+                sort_children(
+                    construct.bash_to_tree("test/{score,tree/__pycache__,utils}")
+                ),
+            ]
         )
-        assert trees_are_equal(root_test, root_ref) or trees_are_equal(
-            root_test, root_ref__pycache__
-        )
+        assert_tree_in_list(actual, expected_list)
