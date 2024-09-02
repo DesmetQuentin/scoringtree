@@ -7,7 +7,7 @@ from .weightednode import WeightedNode
 
 __all__ = [
     "contrib_by_depth",
-    "contrib_by_children",
+    "contrib_by_child",
     "contrib_by_name",
     "contrib_by_names",
 ]
@@ -31,7 +31,7 @@ def contrib_by_depth(tree: T, depth: int = 2) -> Dict[str, float]:
     }
 
 
-def contrib_by_children(tree: T) -> Dict[str, float]:
+def contrib_by_child(tree: T) -> Dict[str, float]:
     """Calculates the contribution of each child node directly under the root of a WeightedNode tree.
 
     Args:

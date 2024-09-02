@@ -48,7 +48,7 @@ from bigtree.tree.search import (
 )
 
 from .analysis import (
-    contrib_by_children,
+    contrib_by_child,
     contrib_by_depth,
     contrib_by_name,
     contrib_by_names,

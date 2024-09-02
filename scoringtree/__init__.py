@@ -13,7 +13,7 @@ from .tree import (
     add_polars_to_tree_by_path,
     bash_to_tree,
     clone_tree,
-    contrib_by_children,
+    contrib_by_child,
     contrib_by_depth,
     contrib_by_name,
     contrib_by_names,
