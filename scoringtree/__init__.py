@@ -1,4 +1,4 @@
-__version__ = "1.1.2"
+__version__ = "1.2.0"
 
 from .score import compute_leaf_scores, compute_scores
 from .score import configure as configure_scoring

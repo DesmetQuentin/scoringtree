@@ -10,6 +10,7 @@ def configure(
     yaml_file: Optional[str] = None,
     config: Dict[str, Any] = {},
     metrics: Dict[str, Metric] = {},
+    reset: bool = True,
 ) -> None:
     """Configures the scoring system.
 
@@ -21,10 +22,14 @@ def configure(
         yaml_file (str, optional): Path to a YAML file containing configuration parameters.
         config (Dict[str, Any], optional): Additional configuration parameters to override the YAML settings.
         metrics (Dict[str, Metric], optional): Custom metrics to be added or updated.
+        reset(bool, optional): Boolean for cancelling previous configurations and start over from the defaults.
+            Defaults to True.
 
     Raises:
         ValueError: If there are issues with the configuration parameters or compatibility between them.
     """
+    if reset:
+        _config = _ScoreConfig()
     # Overrides with parameters provided in 'yaml_file'
     if yaml_file is not None:
         _config.update_from_yaml(yaml_file, check_compatibility=False)
