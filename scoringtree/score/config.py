@@ -85,7 +85,7 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                         f"Provided '{key}' ({value}) has incorrect syntax."
                     )
             elif not callable(value):
-                raise ValueError(
+                raise TypeError(
                     f"Invalid type for provided '{key}' ({value}) (must be a lambda string or a callable function)."
                 )
 

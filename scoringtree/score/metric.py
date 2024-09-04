@@ -60,7 +60,7 @@ class Metric:
             # If it's already a callable, stores it directly
             self.transform = transform
         else:
-            raise ValueError(
+            raise TypeError(
                 f"Invalid type for provided 'transform' ({transform}) for metric '{name}' (must be a lambda string or a callable function)."
             )
 
