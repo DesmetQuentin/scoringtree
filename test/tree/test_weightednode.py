@@ -1,1 +1,181 @@
-from scoringtree.tree import weightednode
+import pytest
+
+from scoringtree import bash_to_tree, find_name, preorder_iter
+from scoringtree.tree.export import print_tree
+from scoringtree.tree.weightednode import WeightedNode
+
+from .capture import capture
+
+
+class TestWeightedNode:
+    def test_negative_weight_raises_ValueError(self):
+        with pytest.raises(ValueError):
+            WeightedNode("name", weight=-1)
+
+    def test_str(self):
+        node = WeightedNode("name")
+        actual = str(node)
+        expected = "WeightedNode(name=name)"
+        assert actual == expected
+
+    def test_str_weight(self):
+        node = WeightedNode("name", weight=1)
+        actual = str(node)
+        expected = "WeightedNode(name=name, weight=1)"
+        assert actual == expected
+
+    def test_str_data(self):
+        node = WeightedNode("name", data=1)
+        actual = str(node)
+        expected = "WeightedNode(name=name), contains data"
+        assert actual == expected
+
+    def test_str_datatype(self):
+        node = WeightedNode("name", data=1, data_type="ID")
+        actual = str(node)
+        expected = "WeightedNode(name=name), contains ID data"
+        assert actual == expected
+
+    def test_set_negative_weight_raises_ValueError(self):
+        node = WeightedNode("name")
+        with pytest.raises(ValueError):
+            node.weight = -1
+
+    def test_rweight_getters(self):
+        root = bash_to_tree("a/{b,c}")
+        find_name(root, "b").weight = 1
+        find_name(root, "c").weight = 2
+        assert find_name(root, "b")._rweight == find_name(root, "b").rweight
+
+    def test_rweight_without_all_weights_raises_ValueError(self):
+        root = bash_to_tree("a/{b,c}")
+        find_name(root, "b").weight = 1
+        with pytest.raises(ValueError):
+            root._compute_rweights()
+
+    def test_copy(self):
+        root = bash_to_tree("a/{b,c}")
+        find_name(root, "b").weight = 1
+        find_name(root, "c").weight = 2
+        root_copy = root.copy()
+        assert find_name(root_copy, "b").weight == find_name(root, "b").weight
+        assert find_name(root_copy, "b").rweight == find_name(root, "b").rweight
+        assert find_name(root_copy, "c").weight == find_name(root, "c").weight
+        assert find_name(root_copy, "c").rweight == find_name(root, "c").rweight
+
+    def test_compound_rweight(self):
+        root = bash_to_tree("a/{b/{d,e},c}")
+        find_name(root, "b").weight = 1
+        find_name(root, "c").weight = 2
+        find_name(root, "d").weight = 3
+        find_name(root, "e").weight = 4
+        assert find_name(root, "a").compound_rweight == 1
+        assert find_name(root, "b").compound_rweight == find_name(root, "b").rweight
+        assert find_name(root, "c").compound_rweight == find_name(root, "c").rweight
+        assert (
+            find_name(root, "d").compound_rweight
+            == find_name(root, "b").rweight * find_name(root, "d").rweight
+        )
+        assert (
+            find_name(root, "e").compound_rweight
+            == find_name(root, "b").rweight * find_name(root, "e").rweight
+        )
+
+    def test_show(self):
+        node = WeightedNode("name", weight=1, data=1, data_type="ID")
+        expected = capture(print_tree, node)
+        actual = capture(node.show)
+        assert actual == expected
+
+    def test_empty_data(self):
+        root = bash_to_tree("a/{b,c}")
+        for i, node in enumerate(preorder_iter(root)):
+            node.data_type = "ID"
+            node.data = i
+        for node in preorder_iter(root):
+            assert node.data_type is not None
+            assert node.data is not None
+        root.empty_data()
+        for node in preorder_iter(root):
+            assert node.data_type is None
+            assert node.data is None
+
+    def test_aggregate_children_data_with_no_child(self):
+        root = bash_to_tree("a/{b,c}")
+        assert find_name(root, "b").data_type is None
+        assert find_name(root, "b").data is None
+        find_name(root, "b").aggregate_children_data()
+        assert find_name(root, "b").data_type is None
+        assert find_name(root, "b").data is None
+
+    def test_aggregate_children_data(self):
+        root = bash_to_tree("a/{b,c}")
+        for i, node in enumerate(root.children):
+            node.data_type = "Score"
+            node.data = i
+        assert root.data_type is None
+        assert root.data is None
+        root.aggregate_children_data()
+        assert root.data_type == "Score aggregation"
+        assert root.data == 0.5
+
+    def test_aggregate_children_data_with_same_base_datatypes(self):
+        root = bash_to_tree("a/{b,c}")
+        for i, node in enumerate(root.children):
+            node.data_type = f"Score ({node.name})"
+            node.data = i
+        assert root.data_type is None
+        assert root.data is None
+        root.aggregate_children_data()
+        assert root.data_type == "Score aggregation"
+        assert root.data == 0.5
+
+    def test_aggregate_children_data_with_different_datatypes(self):
+        root = bash_to_tree("a/{b,c}")
+        for i, node in enumerate(root.children):
+            node.data_type = f"Score {node.name}"
+            node.data = i
+        assert root.data_type is None
+        assert root.data is None
+        root.aggregate_children_data()
+        assert (
+            root.data_type
+            == f"Aggregation from {tuple([child.data_type for child in root.children])}"
+        )
+        assert root.data == 0.5
+
+    def test_update_parent(self):
+        root_source = bash_to_tree("d/{e,f}")
+        find_name(root_source, "e").weight = 1
+        find_name(root_source, "f").weight = 2
+        root_target = bash_to_tree("a/{b,c}")
+        find_name(root_target, "b").weight = 1
+        find_name(root_target, "c").weight = 2
+        assert find_name(root_source, "e").rweight == 1 / 3
+        assert find_name(root_source, "f").rweight == 2 / 3
+        assert find_name(root_target, "b").rweight == 1 / 3
+        assert find_name(root_target, "c").rweight == 2 / 3
+        find_name(root_source, "f").parent = root_target
+        assert find_name(root_source, "e").rweight == 1
+        assert find_name(root_target, "f").rweight == 2 / 5
+        assert find_name(root_target, "b").rweight == 1 / 5
+        assert find_name(root_target, "c").rweight == 2 / 5
+
+    def test_update_children(self):
+        root_source = bash_to_tree("d/{e,f}")
+        find_name(root_source, "e").weight = 1
+        find_name(root_source, "f").weight = 2
+        root_target = bash_to_tree("a/{b,c}")
+        find_name(root_target, "b").weight = 1
+        find_name(root_target, "c").weight = 2
+        assert find_name(root_source, "e").rweight == 1 / 3
+        assert find_name(root_source, "f").rweight == 2 / 3
+        assert find_name(root_target, "b").rweight == 1 / 3
+        assert find_name(root_target, "c").rweight == 2 / 3
+        root_target.children = tuple(
+            list(root_target.children) + [find_name(root_source, "f")]
+        )
+        assert find_name(root_source, "e").rweight == 1
+        assert find_name(root_target, "f").rweight == 2 / 5
+        assert find_name(root_target, "b").rweight == 1 / 5
+        assert find_name(root_target, "c").rweight == 2 / 5
