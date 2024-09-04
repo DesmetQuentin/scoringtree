@@ -1,28 +1,28 @@
 import pytest
 
-from scoringtree.score import configure
+from scoringtree import configure_scoring
 
 
 class TestScoreConfig:
     def test_exponential(self):
         config = dict(profile="exponential")
-        configure(config=config)
+        configure_scoring(config=config, reset=True)
 
     def test_cubic(self):
         config = dict(profile="cubic")
-        configure(config=config)
+        configure_scoring(config=config, reset=True)
 
     def test_linear(self):
         config = dict(profile="linear")
-        configure(config=config)
+        configure_scoring(config=config, reset=True)
 
     def test_eval_exptuningmetric(self):
         config = dict(profile="exponential", exp_tuning_metric="lambda E: np.std(E)")
-        configure(config=config)
+        configure_scoring(config=config, reset=True)
 
     def test_eval_expmetrictarget(self):
         config = dict(profile="exponential", exp_metric_target="lambda std: max(std)")
-        configure(config=config)
+        configure_scoring(config=config, reset=True)
 
     def test_config_errors(self):
         config_error = [
@@ -138,4 +138,4 @@ class TestScoreConfig:
         ]
         for config, error in config_error:
             with pytest.raises(error):
-                configure(config=config)
+                configure_scoring(config=config, reset=True)

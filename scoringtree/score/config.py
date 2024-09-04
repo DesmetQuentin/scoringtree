@@ -139,6 +139,9 @@ class _ScoreConfig:
 
         self._is_ready: bool = False
 
+    def reset(self):
+        self.__init__()
+
     @property
     def is_ready(self) -> bool:
         """Indicates whether the ScoreConfig is fully configured and ready for use."""

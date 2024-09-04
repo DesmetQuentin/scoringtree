@@ -16,4 +16,4 @@ class TestConfigure:
             }
             with open(fn, "w") as f:
                 yaml.dump(config_dict, f)
-            configure(yaml_file=fn)
+            configure(yaml_file=fn, reset=True)
