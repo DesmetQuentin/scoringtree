@@ -1,18 +1,9 @@
-import io
-import sys
-
 import pytest
 
 from scoringtree import bash_to_tree, nested_dict_to_tree
 from scoringtree.tree.export import print_tree
 
-
-def capture(func, *args, **kwargs):
-    output = io.StringIO()
-    sys.stdout = output
-    func(*args, **kwargs)
-    sys.stdout = sys.__stdout__
-    return output.getvalue().strip()
+from .capture import capture
 
 
 class TestPrintTree:
