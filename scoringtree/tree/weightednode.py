@@ -165,7 +165,7 @@ class WeightedNode(Node):
 
     def aggregate_children_data(self) -> None:
         """Aggregates data from child nodes based on their weights."""
-        if self.children is None:
+        if len(self.children) == 0:
             log.warning(
                 f"{self.path_name} do not have childen. Can't aggregate nothing. Data let unchanged."
             )
