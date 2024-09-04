@@ -69,7 +69,7 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
         metric_array = [_config._tuning_metric(scores) for scores in score_mesh]
         target = _config._metric_target(metric_array)
         beta_opt_i = np.where(metric_array == target)[0]
-        beta_opt = float(beta_iter[beta_opt_i])
+        beta_opt = float(beta_iter[beta_opt_i][0])
 
         if beta_opt_i >= len(beta_iter) - 1:
             convergence_flag = 1
