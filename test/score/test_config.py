@@ -114,7 +114,7 @@ class TestScoreConfig:
                 dict(
                     exp_tuning_metric=100,
                 ),
-                ValueError,
+                TypeError,
             ),
             (
                 dict(
@@ -126,7 +126,7 @@ class TestScoreConfig:
                 dict(
                     exp_metric_target=100,
                 ),
-                ValueError,
+                TypeError,
             ),
             (
                 dict(
