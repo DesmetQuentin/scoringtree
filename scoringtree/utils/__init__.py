@@ -10,4 +10,3 @@ from bigtree.utils.iterators import (
 )
 
 from .iterators import alongdepth_iter
-from .testing import random_statistics

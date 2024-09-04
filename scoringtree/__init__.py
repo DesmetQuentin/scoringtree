@@ -1,4 +1,4 @@
-__version__ = "1.3.9"
+__version__ = "1.3.10"
 
 from .score import Metric, compute_leaf_scores, compute_scores
 from .score import configure as configure_scoring
@@ -80,7 +80,6 @@ from .utils import (
     levelordergroup_iter,
     postorder_iter,
     preorder_iter,
-    random_statistics,
     zigzag_iter,
     zigzaggroup_iter,
 )
