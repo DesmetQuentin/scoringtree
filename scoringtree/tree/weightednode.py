@@ -141,12 +141,12 @@ class WeightedNode(Node):
                 node._update_sibling_rweights(user_request=True)
 
     @property
-    def compound_weight(self) -> float:
+    def compound_rweight(self) -> float:
         """Gets the compound weight of the node, considering its ancestors' weights."""
-        compound_weight = self.rweight
+        compound_rweight = self.rweight
         for node in self.ancestors:
-            compound_weight *= node.rweight
-        return compound_weight
+            compound_rweight *= node.rweight
+        return compound_rweight
 
     def show(self, **kwargs: Any) -> None:
         """Prints tree to console, takes in same keyword arguments as 'print_tree' function."""
