@@ -37,6 +37,10 @@ class WeightedNode(Node):
             **kwargs: Additional keyword arguments to pass to the parent Node class.
         """
         super().__init__(name=name, sep=sep, **kwargs)
+        if weight and weight <= 0:
+            raise ValueError(
+                f"Weights must be strictly positive. Provided {weight} for node {self.path_name}."
+            )
         self._weight = weight
         self.data = data
         self.data_type = data_type

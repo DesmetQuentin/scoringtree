@@ -1,4 +1,4 @@
-__version__ = "1.3.3"
+__version__ = "1.3.4"
 
 from .score import Metric, compute_leaf_scores, compute_scores
 from .score import configure as configure_scoring
