@@ -1,1 +1,133 @@
-from scoringtree.score import score
+import numpy as np
+import pandas as pd
+import pytest
+
+from scoringtree import Metric, bash_to_tree, configure_scoring
+from scoringtree.score import _config, score
+
+
+class TestComputeLeafScores:
+    def test_invalid_data_raises_ValueError(self):
+        metric = Metric(bounds=(1, 2))
+        data = pd.Series([1, 2, 3])
+        with pytest.raises(ValueError):
+            score.compute_leaf_scores(data, metric)
+
+    def test_autoconf(self):
+        metric = Metric()
+        data = pd.Series(np.random.rand(10))
+        _config.reset()
+        assert not _config.is_ready
+        score.compute_leaf_scores(data, metric)
+        assert _config.is_ready
+
+    def test_linear(self):
+        metric = Metric()
+        data = pd.Series(np.random.rand(10))
+        configure_scoring(config=dict(profile="linear"), reset=True)
+        scores, flag = score.compute_leaf_scores(data, metric)
+        assert scores.between(0, 1).all()
+        assert flag == 0
+
+    def test_cubic(self):
+        metric = Metric()
+        data = pd.Series(np.random.rand(10))
+        configure_scoring(config=dict(profile="cubic"), reset=True)
+        scores, flag = score.compute_leaf_scores(data, metric)
+        assert scores.between(0, 1).all()
+        assert flag == 0
+
+    def test_exponential_convergence(self):
+        metric = Metric(bounds=(None, 0), transform=lambda x: x)
+        # data = pd.Series(np.random.uniform(-2, 0, size=30))
+        data = pd.Series(
+            [
+                -0.7210169794983681,
+                -0.6297879392044334,
+                -0.4962005497854991,
+                -1.1239694138925236,
+                -1.6480639635112584,
+                -0.7435203848476657,
+                -0.1935532541163698,
+                -1.5499437351849903,
+                -1.5832798660564584,
+                -0.5905736585334083,
+                -1.251734562791501,
+                -0.2943003302908498,
+                -1.4126461670406298,
+                -0.8652101340754959,
+                -1.2862405764406304,
+                -0.8611108666193164,
+                -1.4530555587975136,
+                -1.0255028220029745,
+                -1.2995061141544788,
+                -1.6503203208820971,
+                -1.6364984103959974,
+                -1.3560905624359954,
+                -1.0345097327827237,
+                -0.04903110689879764,
+                -0.8853387472622247,
+                -0.9890168021135932,
+                -0.5486048441070135,
+                -0.8560542409919416,
+                -1.2183612826738726,
+                -1.4942710913026347,
+            ]
+        )
+        configure_scoring(config=dict(profile="exponential"), reset=True)
+        scores, flag = score.compute_leaf_scores(data, metric)
+        assert scores.between(0, 1).all()
+        assert flag == 0
+
+    def test_exponential_divergence(self):
+        metric = Metric(bounds=(None, 0), transform=lambda x: x)
+        data = pd.Series([-2, 0])
+        configure_scoring(config=dict(profile="exponential"), reset=True)
+        scores, flag = score.compute_leaf_scores(data, metric)
+        assert scores.between(0, 1).all()
+        assert flag == 1
+
+
+class TestComputeScores:
+    def test_autoconf(self):
+        _config.reset()
+        assert not _config.is_ready
+        data = pd.Series(np.random.uniform(-1, 1, size=10))
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = data
+        root.children[0].data_type = "CC"
+        root.children[1].data = data
+        root.children[1].data_type = "CC"
+        score.compute_scores(root)
+        assert _config.is_ready
+
+    def test_null_data_raises_ValueError(self):
+        root = bash_to_tree("a/{b,c}")
+        assert root.children[0].data is None
+        assert root.children[1].data is None
+        with pytest.raises(ValueError):
+            score.compute_scores(root)
+
+    def test_null_datatype_raises_ValueError(self):
+        root = bash_to_tree("a/{b,c}")
+        data = pd.Series(np.random.uniform(-1, 1, size=10))
+        root.children[0].data = data
+        root.children[1].data = data
+        assert root.children[0].data_type is None
+        assert root.children[1].data_type is None
+        with pytest.raises(ValueError):
+            score.compute_scores(root)
+
+    def test_exponential_divergence_raises_RuntimeError(self):
+        metric = Metric(name="test", bounds=(None, 0), transform=lambda x: x)
+        data = pd.Series([-2, 0])
+        configure_scoring(
+            config=dict(profile="exponential"), metrics={"test": metric}, reset=True
+        )
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = data
+        root.children[0].data_type = "test"
+        root.children[1].data = data
+        root.children[1].data_type = "test"
+        with pytest.raises(RuntimeError):
+            score.compute_scores(root)
