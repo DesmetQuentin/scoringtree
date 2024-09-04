@@ -1,3 +1,4 @@
+import copy
 import logging
 from typing import Any, Optional, TypeVar
 
@@ -95,17 +96,8 @@ class WeightedNode(Node):
         self.__rweight = new_rweight
         self._rweight_ready = True
 
-    def _update_sibling_rweights(self, user_request: bool = False) -> None:
+    def _update_sibling_rweights(self) -> None:
         """Updates the relative weights of the node and its siblings."""
-        if not user_request and not self.is_root:
-            log.info(
-                f"Relative weights are not ready for the siblings of {self.path_name}."
-            )
-            log.info(
-                "Have you forgot to use the 'compute_rweights()' method on the root node?"
-            )
-            log.info("(Re)compute sibling relative weights...")
-
         if len(list(self.siblings)) == 0:
             self._rweight = 1.0
 
@@ -134,11 +126,16 @@ class WeightedNode(Node):
                     assert sibling.weight is not None
                     sibling._rweight = sibling.weight / weight_total
 
-    def compute_rweights(self) -> None:
+    def _compute_rweights(self) -> None:
         """Computes the relative weights for all nodes in the tree."""
         for node in preorder_iter(self):
             if not node._rweight_ready:
-                node._update_sibling_rweights(user_request=True)
+                node._update_sibling_rweights()
+
+    def copy(self: T) -> T:
+        """Deep copy self."""
+        self._compute_rweights()
+        return copy.deepcopy(self)
 
     @property
     def compound_rweight(self) -> float:
