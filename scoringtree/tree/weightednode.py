@@ -171,10 +171,12 @@ class WeightedNode(Node):
             )
             return
 
+        base_data_type = self.children[0].data_type.split("(")[0].rstrip()
         if all(
-            child.data_type == self.children[0].data_type for child in self.children
+            child.data_type.split("(")[0].rstrip() == base_data_type
+            for child in self.children
         ):
-            self.data_type = f"{self.children[0].data_type} aggregation"
+            self.data_type = f"{base_data_type} aggregation"
         else:
             children_data_types = {
                 child.name: child.data_type for child in self.children
