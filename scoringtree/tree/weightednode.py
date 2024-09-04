@@ -53,17 +53,19 @@ class WeightedNode(Node):
         class_name = self.__class__.__name__
         node_dict = self.describe(exclude_prefix="_")
         node_description = ", ".join(
-            f"{k}={v}" for k, v in node_dict if k not in {"weight", "data"}
+            f"{k}={v}" for k, v in node_dict if k not in {"weight", "data", "data_type"}
         )
         if self.weight is None:
             weight_str = ""
         else:
             weight = self.weight
-            weight_str = f"; weight={_format_weight(weight)}"  # noqa E702
+            weight_str = f", weight={_format_weight(weight)}"  # noqa E702
         if self.data is None:
             data_str = ""
-        else:
+        elif self.data_type is None:
             data_str = ", contains data"
+        else:
+            data_str = f", contains {self.data_type} data"
         return f"{class_name}({node_description}{weight_str}){data_str}"
 
     @property
