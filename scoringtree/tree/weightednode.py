@@ -209,6 +209,8 @@ class WeightedNode(Node):
         """Sets the children nodes and updates related properties."""
         # Resets the relative weight status for the node's current children.
         self._shut_down_children()
+        for child in new_children:
+            child._shut_down_siblings()
         Node.children.fset(self, new_children)  # type: ignore
         # Resets the relative weight status for the node's new children.
         self._shut_down_children()
