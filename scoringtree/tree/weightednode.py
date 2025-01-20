@@ -205,7 +205,7 @@ class WeightedNode(Node):
         self._rweight_ready = False
 
     @Node.children.setter  # type: ignore
-    def children(self, new_children: T) -> None:
+    def children(self, new_children: list[T]) -> None:
         """Sets the children nodes and updates related properties."""
         # Resets the relative weight status for the node's current children.
         self._shut_down_children()
