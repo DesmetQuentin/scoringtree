@@ -69,6 +69,7 @@ from .construct import (
     str_to_tree,
 )
 from .export import print_tree
+from .io import data_to_dataframe, dataframe_to_data
 from .modify import (
     mul_children_weight,
     mul_weight_by_name,

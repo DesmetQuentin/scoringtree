@@ -1,4 +1,4 @@
-__version__ = "1.3.11"
+__version__ = "1.4.0"
 
 from .score import Metric, compute_leaf_scores, compute_scores
 from .score import configure as configure_scoring
@@ -21,6 +21,8 @@ from .tree import (
     copy_nodes,
     copy_nodes_from_tree_to_tree,
     copy_or_shift_logic,
+    data_to_dataframe,
+    dataframe_to_data,
     dataframe_to_tree,
     dataframe_to_tree_by_relation,
     dict_to_tree,
