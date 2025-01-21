@@ -72,8 +72,10 @@ from .export import print_tree
 from .io import data_to_dataframe, dataframe_to_data
 from .modify import (
     mul_children_weight,
+    mul_children_weights,
     mul_weight_by_name,
     set_children_weight,
+    set_children_weights,
     set_weight_by_name,
 )
 from .search import find_leaves, find_leaves_match_path, match_path

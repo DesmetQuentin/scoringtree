@@ -1,4 +1,4 @@
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 
 from .score import Metric, compute_leaf_scores, compute_scores
 from .score import configure as configure_scoring
@@ -52,6 +52,7 @@ from .tree import (
     list_to_tree_by_relation,
     match_path,
     mul_children_weight,
+    mul_children_weights,
     mul_weight_by_name,
     nested_dict_to_tree,
     newick_to_tree,
@@ -60,6 +61,7 @@ from .tree import (
     prune_tree,
     replace_logic,
     set_children_weight,
+    set_children_weights,
     set_weight_by_name,
     shift_and_replace_nodes,
     shift_nodes,
