@@ -1,3 +1,5 @@
 *__pycache__
+*/__pycache__
+*/*/__pycache__
 scoringtree.egg-info
 .coverage
