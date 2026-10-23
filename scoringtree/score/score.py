@@ -1,5 +1,5 @@
 import logging
-from typing import Tuple, TypeVar
+from typing import Optional, Tuple, TypeVar
 
 import numpy as np
 from bigtree import find_full_path, postorder_iter
@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=WeightedNode)
 
 
-def _apply_delta_sigma(data: Series) -> Series:
+def _apply_delta_sigma(data: Series, reference: Optional[Series] = None) -> Series:
     """Apply tolerance and scale factor to the input data.
 
     This function transforms the input data by adding a tolerance delta
@@ -31,12 +31,17 @@ def _apply_delta_sigma(data: Series) -> Series:
 
     Args:
         data: The input pandas Series to be transformed.
+        reference: Optional standardized pandas Series from which delta and
+            sigma are computed instead of `data` (the ensemble average of
+            `reference`, not of `data`, is then centered around -1).
 
     Returns:
         The transformed pandas Series after applying the transformation.
     """
-    delta = _config.config["tolerance_parameter"] * abs(max(data))
-    sigma = 1 / abs((data + delta).mean())
+    if reference is None:
+        reference = data
+    delta = _config.config["tolerance_parameter"] * abs(max(reference))
+    sigma = 1 / abs((reference + delta).mean())
     return sigma * (data + delta)
 
 
@@ -117,7 +122,9 @@ def _apply_linear_scoring(data: Series) -> Tuple[Series, int]:
     return data.apply(_config._linear_scoring), 0
 
 
-def compute_leaf_scores(data_: Series, metric: Metric) -> Tuple[Series, int]:
+def compute_leaf_scores(
+    data_: Series, metric: Metric, reference: Optional[Series] = None
+) -> Tuple[Series, int]:
     """Computes scores for leaf nodes based on the provided data and metric.
 
     This function performs the following steps to compute scores:
@@ -130,6 +137,12 @@ def compute_leaf_scores(data_: Series, metric: Metric) -> Tuple[Series, int]:
     Args:
         data (Series): The pandas Series containing the data for the leaf node.
         metric (Metric): The metric object defining the scoring criteria.
+        reference (Series, optional): Data of a reference ensemble, from which
+            the tolerance and the scale factor (step 3) are computed instead of
+            `data`. Each score then depends only on its own data and on the
+            reference, not on the rest of `data` (e.g. to score a subset, or
+            another period, on a fixed ensemble's scale). The exponential
+            profile still tunes its beta on `data`.
 
     Returns:
         Tuple[Series, int]: A tuple containing:
@@ -146,6 +159,10 @@ def compute_leaf_scores(data_: Series, metric: Metric) -> Tuple[Series, int]:
     # 1. Data validity check
     if not (data_.apply(metric.valid_data)).all():
         raise ValueError(f"Invalide data ({data_}) for metric '{metric.name}'")
+    if reference is not None and not (reference.apply(metric.valid_data)).all():
+        raise ValueError(
+            f"Invalide reference ({reference}) for metric '{metric.name}'"
+        )
     data = data_.copy()
 
     # 2. Standardization: x -> X
@@ -156,13 +173,15 @@ def compute_leaf_scores(data_: Series, metric: Metric) -> Tuple[Series, int]:
     - 0 corresponds to the ideal value
     """
     data = data.apply(metric.transform)
+    if reference is not None:
+        reference = reference.apply(metric.transform)
 
     # 3. Applies tolerance (delta) and scale factor (sigma)
     """
     - Tolerance shifts data rightward, towards 0 (ideal value)
     - Scale factors centers the ensemble average around -1
     """
-    data = _apply_delta_sigma(data)
+    data = _apply_delta_sigma(data, reference)
 
     # 4. Applies the chosen scoring profile
     if _config.config["profile"] == "exponential":
@@ -199,7 +218,7 @@ def _check_leaf_score_exit(flag: int, name: str) -> None:
         raise RuntimeError("Beta iterations did not converge. See 'logging' errors.")
 
 
-def compute_scores(root_: T) -> T:
+def compute_scores(root_: T, reference: Optional[T] = None) -> T:
     """Computes scores for all nodes in a tree, starting from the leaves.
 
     This function performs a post-order traversal of the tree. For each leaf
@@ -208,12 +227,17 @@ def compute_scores(root_: T) -> T:
 
     Args:
         root (T): The root node of the tree.
+        reference (T, optional): A tree holding the data of a reference
+            ensemble on leaves at the same paths. When given, each leaf is
+            scored on the scale of the reference's data (see
+            `compute_leaf_scores`).
 
     Returns:
         T: The root node of the tree with updated scores.
 
     Raises:
-        ValueError: If a leaf node is missing data or data type information.
+        ValueError: If a leaf node is missing data or data type information,
+            or (with `reference`) if a leaf has no data in the reference.
     """
     if not _config.is_ready:
         log.info("Auto-run 'scoringtree.configure_score()'...")
@@ -234,8 +258,17 @@ def compute_scores(root_: T) -> T:
                 raise ValueError(
                     f"Missing data type for {node_.path_name}. Can't compute leaf scores."
                 )
+            ref_data = None
+            if reference is not None:
+                ref_node = find_full_path(reference, node.path_name)
+                if ref_node is None or ref_node.data is None:
+                    raise ValueError(
+                        f"Missing reference data for {node.path_name}. "
+                        "Can't compute leaf scores."
+                    )
+                ref_data = ref_node.data
             node.data, exit_flag = compute_leaf_scores(
-                node_.data, _config.metrics[node_.data_type]
+                node_.data, _config.metrics[node_.data_type], ref_data
             )
             _check_leaf_score_exit(exit_flag, node.path_name)
             node.data_type = f"Leaf scores (from {node_.data_type})"
