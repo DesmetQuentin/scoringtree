@@ -1,11 +1,12 @@
+from __future__ import annotations
+
 import logging
 import os
 import re
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, TypeVar
 
 import pandas as pd
-import polars as pl
 from bigtree import Node
 from bigtree import dataframe_to_tree as bt_dataframe_to_tree
 from bigtree import dataframe_to_tree_by_relation as bt_dataframe_to_tree_by_relation
@@ -21,6 +22,9 @@ from bigtree.utils.constants import NewickCharacter, NewickState
 from braceexpand import braceexpand
 
 from .weightednode import WeightedNode
+
+if TYPE_CHECKING:
+    import polars as pl
 
 __all__ = [
     "str_to_tree",
@@ -500,8 +504,7 @@ def polars_to_tree(
     - For example: Path strings should be "a/b", "a/c", "a/b/d" etc. and should not start with another root node.
 
     Examples:
-        >>> import polars as pl
-        >>> from bigtree import polars_to_tree
+        >>>         >>> from bigtree import polars_to_tree
         >>> path_data = pl.DataFrame([
         ...     ["a", 90],
         ...     ["a/b", 65],
@@ -577,8 +580,7 @@ def polars_to_tree_by_relation(
     Only attributes in 'attribute_cols' with non-null values will be added to the tree.
 
     Examples:
-        >>> import polars as pl
-        >>> from bigtree import polars_to_tree_by_relation
+        >>>         >>> from bigtree import polars_to_tree_by_relation
         >>> relation_data = pl.DataFrame([
         ...     ["a", None, 90],
         ...     ["b", "a", 65],
@@ -782,9 +784,9 @@ def newick_to_tree(
                 _raise_value_error(tree_string_idx)
             if cumulative_string:
                 _raise_value_error(tree_string_idx)
-            assert (
-                not cumulative_string_value
-            ), f"{state_title}, should not have cumulative_string_value"
+            assert not cumulative_string_value, (
+                f"{state_title}, should not have cumulative_string_value"
+            )
             tree_string_idx += 1
             continue
 
@@ -820,9 +822,9 @@ def newick_to_tree(
             if character == NewickCharacter.NODE_SEP:
                 current_node = None
             cumulative_string = ""
-            assert (
-                not cumulative_string_value
-            ), f"{state_title}, should not have cumulative_string_value"
+            assert not cumulative_string_value, (
+                f"{state_title}, should not have cumulative_string_value"
+            )
             tree_string_idx += 1
             continue
 
@@ -850,9 +852,9 @@ def newick_to_tree(
             assert current_node, f"{state_title}, should have current_node"
             if not cumulative_string:
                 _raise_value_error(tree_string_idx)
-            assert (
-                not cumulative_string_value
-            ), f"{state_title}, should not have cumulative_string_value"
+            assert not cumulative_string_value, (
+                f"{state_title}, should not have cumulative_string_value"
+            )
             tree_string_idx += 1
             continue
 
@@ -870,13 +872,15 @@ def newick_to_tree(
                 if cumulative_string:
                     _raise_value_error(tree_string_idx)
                 cumulative_string = tree_string[
-                    tree_string_idx + 1 : quote_end_idx  # noqa: E203
+                    tree_string_idx
+                    + 1 : quote_end_idx  # noqa: E203
                 ]
             else:
                 if cumulative_string_value:
                     _raise_value_error(tree_string_idx)
                 cumulative_string_value = tree_string[
-                    tree_string_idx + 1 : quote_end_idx  # noqa: E203
+                    tree_string_idx
+                    + 1 : quote_end_idx  # noqa: E203
                 ]
             tree_string_idx = quote_end_idx + 1
             continue
@@ -901,9 +905,9 @@ def newick_to_tree(
                     current_depth,
                 )
                 cumulative_string = ""
-                assert (
-                    not cumulative_string_value
-                ), f"{state_title}, should not have cumulative_string_value"
+                assert not cumulative_string_value, (
+                    f"{state_title}, should not have cumulative_string_value"
+                )
                 tree_string_idx += 1
                 continue
             else:
