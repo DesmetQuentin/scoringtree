@@ -1,6 +1,6 @@
 from typing import Any, Callable, Optional, Tuple
 
-import numpy as np
+from .expression import compile_expression
 
 __all__ = ["Metric"]
 
@@ -20,7 +20,7 @@ class Metric:
             name (str): The name of the metric.
             bounds (Tuple[Optional[float], Optional[float]]): A tuple defining the lower and upper bounds for valid metric values.
                                                               A bound of None indicates no limit in that direction.
-            transform (Callable[[float], float]): A callable function (or lambda expression as a string) used to transform the metric's raw value.
+            transform (Callable[[float], float]): A callable function, or a lambda written as a string (restricted, see 'compile_expression'), used to transform the metric's raw value.
 
         Raises:
             ValueError: If the provided bounds are invalid or the transform is not callable.
@@ -43,13 +43,12 @@ class Metric:
         self.transform: Callable[[float], float]
         # Determines if transform is a string or a callable
         if isinstance(transform, str):
-            # Warning: 'eval' runs arbitrary code. Only load trusted configurations.
             try:
-                self.transform = eval(transform, {"np": np})
-            except (NameError, SyntaxError) as e:
+                self.transform = compile_expression(transform)
+            except ValueError as e:
                 raise ValueError(
                     f"Provided 'transform' ({transform}) for metric '{self.name}' "
-                    f"has incorrect syntax: {e}."
+                    f"is rejected: {e}."
                 ) from e
         elif callable(transform):
             # If it's already a callable, stores it directly

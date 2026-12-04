@@ -3,6 +3,7 @@ from typing import Any, Callable, Dict, Optional, Sequence
 import numpy as np
 import yaml
 
+from .expression import compile_expression
 from .metric import Metric
 
 
@@ -23,7 +24,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
             - The 'tolerance_parameter' parameter is not between 0 and 1 (exclusive for 1).
             - The 'exp_beta_bounds' parameter is not a pair of values or the lower bound is not strictly less than the upper bound.
             - The 'exp_beta_increments' parameter is an empty list, contains negative values, or is not in decreasing order.
-            - The 'exp_metric_target' or 'exp_tuning_metric' parameters cannot be evaluated as valid Python expressions.
+            - The 'exp_metric_target' or 'exp_tuning_metric' parameters are strings rejected by 'compile_expression'.
     """
     for key, value in config.items():
         if key == "profile":
@@ -73,10 +74,10 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
         elif key in {"exp_metric_target", "exp_tuning_metric"}:
             if isinstance(value, str):
                 try:
-                    eval(value)
-                except (NameError, SyntaxError) as e:
+                    compile_expression(value)
+                except ValueError as e:
                     raise ValueError(
-                        f"Provided '{key}' ({value}) has incorrect syntax: {e}."
+                        f"Provided '{key}' ({value}) is rejected: {e}."
                     ) from e
             elif not callable(value):
                 raise TypeError(
@@ -222,11 +223,11 @@ class _ScoreConfig:
         attributes for exponential scoring.
         """
         if isinstance(self.config["exp_tuning_metric"], str):
-            self._tuning_metric = eval(self.config["exp_tuning_metric"])
+            self._tuning_metric = compile_expression(self.config["exp_tuning_metric"])
         else:
             self._tuning_metric = self.config["exp_tuning_metric"]
         if isinstance(self.config["exp_metric_target"], str):
-            self._metric_target = eval(self.config["exp_metric_target"])
+            self._metric_target = compile_expression(self.config["exp_metric_target"])
         else:
             self._metric_target = self.config["exp_metric_target"]
 
