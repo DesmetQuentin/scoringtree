@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections import defaultdict
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, TypeVar
 
 import pandas as pd
@@ -14,11 +13,10 @@ from bigtree import dict_to_tree as bt_dict_to_tree
 from bigtree import list_to_tree as bt_list_to_tree
 from bigtree import list_to_tree_by_relation as bt_list_to_tree_by_relation
 from bigtree import nested_dict_to_tree as bt_nested_dict_to_tree
+from bigtree import newick_to_tree as bt_newick_to_tree
 from bigtree import polars_to_tree as bt_polars_to_tree
 from bigtree import polars_to_tree_by_relation as bt_polars_to_tree_by_relation
 from bigtree import str_to_tree as bt_str_to_tree
-from bigtree.utils.assertions import assert_length_not_empty
-from bigtree.utils.constants import NewickCharacter, NewickState
 from braceexpand import braceexpand
 
 from .weightednode import WeightedNode
@@ -49,7 +47,7 @@ T = TypeVar("T", bound=Node)
 
 def str_to_tree(
     tree_string: str,
-    tree_prefix_list: List[str] = [],
+    tree_prefix_list: Optional[List[str]] = None,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ):
     r"""Wraps bigtree's 'str_to_tree' function, with different defaults.
@@ -83,7 +81,7 @@ def str_to_tree(
     """
     return bt_str_to_tree(
         tree_string,
-        tree_prefix_list=tree_prefix_list,
+        tree_prefix_list=tree_prefix_list or [],
         node_type=node_type,
     )
 
@@ -320,7 +318,7 @@ def nested_dict_to_tree(
 def dataframe_to_tree(
     data: pd.DataFrame,
     path_col: str = "",
-    attribute_cols: List[str] = [],
+    attribute_cols: Optional[List[str]] = None,
     sep: str = "/",
     duplicate_name_allowed: bool = True,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
@@ -390,7 +388,7 @@ def dataframe_to_tree(
     return bt_dataframe_to_tree(
         data,
         path_col=path_col,
-        attribute_cols=attribute_cols,
+        attribute_cols=attribute_cols or [],
         sep=sep,
         duplicate_name_allowed=duplicate_name_allowed,
         node_type=node_type,
@@ -401,7 +399,7 @@ def dataframe_to_tree_by_relation(
     data: pd.DataFrame,
     child_col: str = "",
     parent_col: str = "",
-    attribute_cols: List[str] = [],
+    attribute_cols: Optional[List[str]] = None,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ) -> T:
     """Wraps bigtree's 'dataframe_to_tree_by_relation' function, with different defaults.
@@ -468,7 +466,7 @@ def dataframe_to_tree_by_relation(
         data,
         child_col=child_col,
         parent_col=parent_col,
-        attribute_cols=attribute_cols,
+        attribute_cols=attribute_cols or [],
         allow_duplicates=False,
         node_type=node_type,
     )
@@ -477,7 +475,7 @@ def dataframe_to_tree_by_relation(
 def polars_to_tree(
     data: pl.DataFrame,
     path_col: str = "",
-    attribute_cols: List[str] = [],
+    attribute_cols: Optional[List[str]] = None,
     sep: str = "/",
     duplicate_name_allowed: bool = True,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
@@ -548,7 +546,7 @@ def polars_to_tree(
     return bt_polars_to_tree(
         data,
         path_col=path_col,
-        attribute_cols=attribute_cols,
+        attribute_cols=attribute_cols or [],
         sep=sep,
         duplicate_name_allowed=duplicate_name_allowed,
         node_type=node_type,
@@ -559,7 +557,7 @@ def polars_to_tree_by_relation(
     data: pl.DataFrame,
     child_col: str = "",
     parent_col: str = "",
-    attribute_cols: List[str] = [],
+    attribute_cols: Optional[List[str]] = None,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ) -> T:
     """Wraps bigtree's 'polars_to_tree_by_relation' function, with different defaults.
@@ -627,7 +625,7 @@ def polars_to_tree_by_relation(
         data,
         child_col=child_col,
         parent_col=parent_col,
-        attribute_cols=attribute_cols,
+        attribute_cols=attribute_cols or [],
         allow_duplicates=False,
         node_type=node_type,
     )
@@ -639,8 +637,7 @@ def newick_to_tree(
     attr_prefix: str = "&&NHX:",
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ) -> T:
-    """Redo bigtree's 'newick_to_tree' function, with slight changes to make it
-       work with weights.
+    """Wraps bigtree's 'newick_to_tree' function, with different defaults.
 
     --- From bigtree: Construct tree from Newick notation, return root of tree.
 
@@ -697,252 +694,12 @@ def newick_to_tree(
     Returns:
         T: The root node of the generated tree.
     """
-    assert_length_not_empty(tree_string, "Tree string", "tree_string")
-
-    # Store results (for tracking)
-    depth_nodes: Dict[int, List[T]] = defaultdict(list)
-    unlabelled_node_counter: int = 0
-    current_depth: int = 1
-    tree_string_idx: int = 0
-
-    # Store states (for assertions and checks)
-    current_state: NewickState = NewickState.PARSE_STRING
-    current_node: Optional[T] = None
-    cumulative_string: str = ""
-    cumulative_string_value: str = ""
-
-    def _create_node(
-        _new_node: Optional[T],
-        _cumulative_string: str,
-        _unlabelled_node_counter: int,
-        _depth_nodes: Dict[int, List[T]],
-        _current_depth: int,
-    ) -> Tuple[T, int]:
-        """Create node at checkpoint.
-
-        Args:
-            _new_node (Optional[Node]): existing node (to add length attribute), or nothing (to create a node)
-            _cumulative_string (str): cumulative string, contains either node name or length attribute
-            _unlabelled_node_counter (int): number of unlabelled nodes, updates and returns counter
-            _depth_nodes (Dict[int, List[Node]]): list of nodes at each depth
-            _current_depth (int): depth of current node or node to be created
-
-        Returns:
-            (Tuple[Node, int])
-        """
-        if not _new_node:
-            if not _cumulative_string:
-                _cumulative_string = f"node{_unlabelled_node_counter}"
-                _unlabelled_node_counter += 1
-            _new_node = node_type(_cumulative_string)
-            assert _new_node is not None
-            _depth_nodes[_current_depth].append(_new_node)
-        elif _cumulative_string:
-            # Check if the node type has the attribute directly
-            if hasattr(_new_node, length_attr):
-                setattr(
-                    _new_node,
-                    length_attr,
-                    (
-                        int(_cumulative_string)
-                        if _cumulative_string.isdigit()
-                        else float(_cumulative_string)
-                    ),
-                )
-            else:
-                _new_node.set_attrs(
-                    {
-                        length_attr: (
-                            int(_cumulative_string)
-                            if _cumulative_string.isdigit()
-                            else float(_cumulative_string)
-                        )
-                    }
-                )
-
-        if len(_depth_nodes[_current_depth + 1]):
-            _new_node.children = depth_nodes[_current_depth + 1]  # type: ignore
-            del _depth_nodes[_current_depth + 1]
-        return _new_node, _unlabelled_node_counter
-
-    def _raise_value_error(tree_idx: int) -> None:
-        """Raise value error.
-
-        Raises:
-            ValueError
-        """
-        raise ValueError(
-            f"String not properly closed, check 'tree_string' at index {tree_idx}"
-        )
-
-    while tree_string_idx < len(tree_string):
-        character = tree_string[tree_string_idx]
-        if character == NewickCharacter.OPEN_BRACKET:
-            # Check and/or change state
-            state_title = "Node creation start"
-            if current_state not in [NewickState.PARSE_STRING]:
-                _raise_value_error(tree_string_idx)
-            # Logic
-            current_depth += 1
-            if current_node:
-                _raise_value_error(tree_string_idx)
-            if cumulative_string:
-                _raise_value_error(tree_string_idx)
-            assert not cumulative_string_value, (
-                f"{state_title}, should not have cumulative_string_value"
-            )
-            tree_string_idx += 1
-            continue
-
-        if character in [
-            NewickCharacter.CLOSE_BRACKET,
-            NewickCharacter.ATTR_START,
-            NewickCharacter.NODE_SEP,
-        ]:
-            # Check and/or change state
-            state_title = "Node creation end / Node attribute start"
-            if current_state not in [
-                NewickState.PARSE_STRING,
-                NewickState.PARSE_ATTRIBUTE_NAME,
-            ]:
-                _raise_value_error(tree_string_idx)
-            # Logic
-            if character == NewickCharacter.ATTR_START:
-                current_state = NewickState.PARSE_ATTRIBUTE_NAME
-                if tree_string[tree_string_idx + 1 :].startswith(  # noqa: E203
-                    attr_prefix
-                ):
-                    tree_string_idx += len(attr_prefix)
-            current_node, unlabelled_node_counter = _create_node(
-                current_node,
-                cumulative_string,
-                unlabelled_node_counter,
-                depth_nodes,
-                current_depth,
-            )
-            if character == NewickCharacter.CLOSE_BRACKET:
-                current_depth -= 1
-                current_node = None
-            if character == NewickCharacter.NODE_SEP:
-                current_node = None
-            cumulative_string = ""
-            assert not cumulative_string_value, (
-                f"{state_title}, should not have cumulative_string_value"
-            )
-            tree_string_idx += 1
-            continue
-
-        if character == NewickCharacter.ATTR_END:
-            # Check and/or change state
-            state_title = "Node attribute end"
-            if current_state not in [NewickState.PARSE_ATTRIBUTE_VALUE]:
-                _raise_value_error(tree_string_idx)
-            current_state = NewickState.PARSE_STRING
-            # Logic
-            assert current_node, f"{state_title}, should have current_node"
-            current_node.set_attrs({cumulative_string: cumulative_string_value})
-            cumulative_string = ""
-            cumulative_string_value = ""
-            tree_string_idx += 1
-            continue
-
-        if character == NewickCharacter.ATTR_KEY_VALUE:
-            # Check and/or change state
-            state_title = "Node attribute creation"
-            if current_state not in [NewickState.PARSE_ATTRIBUTE_NAME]:
-                _raise_value_error(tree_string_idx)
-            current_state = NewickState.PARSE_ATTRIBUTE_VALUE
-            # Logic
-            assert current_node, f"{state_title}, should have current_node"
-            if not cumulative_string:
-                _raise_value_error(tree_string_idx)
-            assert not cumulative_string_value, (
-                f"{state_title}, should not have cumulative_string_value"
-            )
-            tree_string_idx += 1
-            continue
-
-        if character == NewickCharacter.ATTR_QUOTE:
-            # Logic
-            quote_end_idx = tree_string.find(
-                NewickCharacter.ATTR_QUOTE, tree_string_idx + 1
-            )
-            if quote_end_idx == -1:
-                _raise_value_error(tree_string_idx)
-            if current_state in [
-                NewickState.PARSE_STRING,
-                NewickState.PARSE_ATTRIBUTE_NAME,
-            ]:
-                if cumulative_string:
-                    _raise_value_error(tree_string_idx)
-                cumulative_string = tree_string[
-                    tree_string_idx
-                    + 1 : quote_end_idx  # noqa: E203
-                ]
-            else:
-                if cumulative_string_value:
-                    _raise_value_error(tree_string_idx)
-                cumulative_string_value = tree_string[
-                    tree_string_idx
-                    + 1 : quote_end_idx  # noqa: E203
-                ]
-            tree_string_idx = quote_end_idx + 1
-            continue
-
-        if character == NewickCharacter.SEP:
-            # Check and/or change state
-            state_title = "Node length creation / Node attribute creation"
-            if current_state not in [
-                NewickState.PARSE_STRING,
-                NewickState.PARSE_ATTRIBUTE_VALUE,
-            ]:
-                _raise_value_error(tree_string_idx)
-            # Logic
-            if current_state == NewickState.PARSE_STRING:
-                if current_node:
-                    _raise_value_error(tree_string_idx)
-                current_node, unlabelled_node_counter = _create_node(
-                    current_node,
-                    cumulative_string,
-                    unlabelled_node_counter,
-                    depth_nodes,
-                    current_depth,
-                )
-                cumulative_string = ""
-                assert not cumulative_string_value, (
-                    f"{state_title}, should not have cumulative_string_value"
-                )
-                tree_string_idx += 1
-                continue
-            else:
-                current_state = NewickState.PARSE_ATTRIBUTE_NAME
-                assert current_node, f"{state_title}, should not have current_node"
-                current_node.set_attrs({cumulative_string: cumulative_string_value})
-                cumulative_string = ""
-                cumulative_string_value = ""
-                tree_string_idx += 1
-                continue
-
-        if current_state == NewickState.PARSE_ATTRIBUTE_VALUE:
-            cumulative_string_value += character
-        else:
-            cumulative_string += character
-        tree_string_idx += 1
-
-    if current_depth != 1:
-        _raise_value_error(tree_string_idx)
-
-    # Final root node
-    if len(depth_nodes[current_depth]):
-        current_node = depth_nodes[current_depth][0]
-    current_node, unlabelled_node_counter = _create_node(
-        current_node,
-        cumulative_string,
-        unlabelled_node_counter,
-        depth_nodes,
-        current_depth,
+    return bt_newick_to_tree(
+        tree_string,
+        length_attr=length_attr,
+        attr_prefix=attr_prefix,
+        node_type=node_type,
     )
-    return current_node
 
 
 def bash_to_tree(
@@ -967,7 +724,8 @@ def bash_to_tree(
         duplicate_name_allowed (bool): indicator if nodes with duplicate 'Node' name is allowed, defaults to True
         node_type (Type[T]): node type of tree to be created, defaults to 'WeightedNode'
     """
-    assert_length_not_empty(bash_string, "Bash string", "bash_string")
+    if not bash_string:
+        raise ValueError("Bash string does not contain any data, check 'bash_string'.")
     return list_to_tree(
         list(braceexpand(bash_string)),
         sep="/",
@@ -1015,7 +773,7 @@ def _remove_comments(
                 f"'line' contains the reserved placeholder 'quote_ph' = {quote_ph!r}. Using a different string is recommended."
             )
         if any([line.count("'") % 2 != 0, line.count('"') % 2 != 0]):
-            logging.warning(
+            log.warning(
                 "'line' contains unbalanced quotes without a comment character."
             )
         return line
@@ -1036,7 +794,7 @@ def _remove_comments(
             line_before_comment.count('"') % 2 != 0,
         ]
     ):
-        logging.warning("Uncommented 'line' contains unbalanced quotes.")
+        log.warning("Uncommented 'line' contains unbalanced quotes.")
 
     for quote in quotes:
         line_before_comment = line_before_comment.replace(quote_ph, quote, 1)
@@ -1050,7 +808,7 @@ def _remove_comments(
 def file_to_tree(
     file_name: str,
     tree_format: str = "bash",
-    tree_format_kwargs: Dict[str, Any] = {},
+    tree_format_kwargs: Optional[Dict[str, Any]] = None,
     file_is_exploded: bool = True,
     file_has_comments: bool = True,
     encoding: str = "utf-8",
@@ -1172,13 +930,14 @@ def file_to_tree(
             placeholder = quote_ph
             placeholder_texts = quoted_text_pattern.sub(placeholder, content)
             cleaned_text = re.sub(r"\s+", "", placeholder_texts)
-            for quote, text, quote_end in quoted_texts:
+            for _, text, _ in quoted_texts:
                 cleaned_text = cleaned_text.replace(placeholder, text, 1)
             return cleaned_text
         else:
             return "".join(lines)
 
-    if "node_type" in tree_format_kwargs.keys():
+    tree_format_kwargs = dict(tree_format_kwargs or {})  # never modify the input
+    if "node_type" in tree_format_kwargs:
         log.warning(
             "'node_type' must not be provided in 'tree_format_kwargs' but as an argument of the 'file_to_tree' function itself."
         )
@@ -1271,7 +1030,7 @@ def dir_to_tree(
             List[str]: A list of relative paths within the directory structure.
         """
         output_dirs = []
-        for root, dirs, files in os.walk(root_path):
+        for root, dirs, _ in os.walk(root_path):
             for dir in dirs:
                 full_path = os.path.relpath(
                     os.path.join(root, dir), os.path.split(root_path)[0]

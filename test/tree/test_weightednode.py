@@ -1,6 +1,11 @@
 import pytest
 
-from scoringtree import bash_to_tree, find_name, preorder_iter
+from scoringtree import (
+    add_dict_to_tree_by_path,
+    bash_to_tree,
+    find_name,
+    preorder_iter,
+)
 from scoringtree.tree.export import print_tree
 from scoringtree.tree.weightednode import WeightedNode
 
@@ -178,15 +183,24 @@ class TestWeightedNode:
         assert find_name(root_target, "b").rweight == 1 / 5
         assert find_name(root_target, "c").rweight == 2 / 5
 
-    @pytest.mark.xfail(strict=True, reason="bug: 0 is falsy, so it is not checked")
     def test_zero_weight_raises_ValueError(self):
         with pytest.raises(ValueError):
             WeightedNode("name", weight=0)
 
-    @pytest.mark.xfail(strict=True, reason="bug: crashes when data_type is None")
+    def test_aggregate_children_data_without_data_raises_ValueError(self):
+        root = bash_to_tree("a/{b,c}")
+        with pytest.raises(ValueError):
+            root.aggregate_children_data()
+
     def test_aggregate_children_data_without_datatype(self):
         root = bash_to_tree("a/{b,c}")
         for node in root.children:
             node.data = 1
         root.aggregate_children_data()
         assert root.data == 1
+
+    def test_weight_added_by_bigtree_helpers_is_taken_into_account(self):
+        root = bash_to_tree("a/{b,c}")
+        add_dict_to_tree_by_path(root, {"a/b": {"weight": 1}, "a/c": {"weight": 3}})
+        assert [child.weight for child in root.children] == [1, 3]
+        assert [child.rweight for child in root.children] == [0.25, 0.75]

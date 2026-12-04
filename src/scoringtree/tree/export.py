@@ -1,7 +1,7 @@
-from typing import List, TypeVar
+import math
+from typing import Any, List, Optional, TypeVar
 
 from bigtree import yield_tree
-from bigtree.utils.assertions import isnull
 
 from ..utils.formatting import _format_weight
 from .weightednode import WeightedNode
@@ -11,17 +11,22 @@ __all__ = ["print_tree"]
 T = TypeVar("T", bound=WeightedNode)
 
 
+def _isnull(value: Any) -> bool:
+    """Checks whether a value is None or NaN."""
+    return value is None or (isinstance(value, float) and math.isnan(value))
+
+
 def print_tree(
     tree: T,
     node_name_or_path: str = "",
     max_depth: int = 0,
     all_attrs: bool = False,
-    attr_list: List[str] = [],
+    attr_list: Optional[List[str]] = None,
     attr_omit_null: bool = False,
-    attr_bracket: List[str] = ["[", "]"],
+    attr_bracket: Optional[List[str]] = None,
     weight_omit: bool = False,
     weight_omit_detail: bool = False,
-    weight_signs: List[str] = [" -> ", "(", ")"],
+    weight_signs: Optional[List[str]] = None,
     style: str = "const",
 ) -> None:
     """Adapted from bigtree's 'print_tree' function.
@@ -144,6 +149,12 @@ def print_tree(
         weight_signs (List[str]): connection, open and close signs for weights, defaults to " -> ", "(" and ")"
         style (str): style of print, defaults to "const" style
     """
+    attr_list = attr_list or []
+    if attr_bracket is None:
+        attr_bracket = ["[", "]"]
+    if weight_signs is None:
+        weight_signs = [" -> ", "(", ")"]
+
     for pre_str, fill_str, _node in yield_tree(
         tree=tree,
         node_name_or_path=node_name_or_path,
@@ -169,7 +180,7 @@ def print_tree(
                     attr_str_list = [
                         f"{attr_name}={_node.get_attr(attr_name)}"
                         for attr_name in attr_list
-                        if not isnull(_node.get_attr(attr_name))
+                        if not _isnull(_node.get_attr(attr_name))
                         and attr_name not in {"weight", "rweight", "data"}
                     ]
                 else:
