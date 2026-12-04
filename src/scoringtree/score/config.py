@@ -1,10 +1,68 @@
-from typing import Any, Callable, Dict, Optional, Sequence
+import copy
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 import yaml
 
 from .expression import compile_expression
 from .metric import Metric
+
+
+def _default_parameters() -> Dict[str, Any]:
+    """Returns the default configuration parameters."""
+    return {
+        "profile": "cubic",
+        "tolerance_parameter": 0,
+        "cubic_steepness": 50,
+        "exp_beta_bounds": (1, 30),
+        "exp_beta_increments": [1, 0.1, 0.01],
+        "exp_tuning_metric": lambda score: np.std(score),
+        "exp_metric_target": lambda metric: max(metric),
+    }
+
+
+def _default_metrics() -> Dict[str, Metric]:
+    """Returns the default metrics."""
+    return {
+        "NSD": Metric(name="NSD", bounds=(0, None), transform=lambda x: -abs(x - 1)),
+        "CC": Metric(name="CC", bounds=(-1, 1), transform=lambda x: x - 1),
+        "MB": Metric(name="MB", bounds=(None, None), transform=lambda x: -abs(x)),
+    }
+
+
+def _read_yaml(yaml_file: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """Reads the 'config' and 'metrics' sections of a YAML file.
+
+    Args:
+        yaml_file (str): Path to the YAML configuration file.
+
+    Returns:
+        The two sections, empty if absent.
+
+    Raises:
+        ValueError: If the file holds any other section.
+    """
+    with open(yaml_file, "r", encoding="utf-8") as file:
+        data = yaml.safe_load(file) or {}
+    unknown = set(data) - {"config", "metrics"}
+    if unknown:
+        raise ValueError(
+            f"Unknown section(s) {sorted(unknown)} in '{yaml_file}' "
+            "(expected 'config' and 'metrics')."
+        )
+    return data.get("config") or {}, data.get("metrics") or {}
+
+
+def _to_metrics(metrics: Dict[str, Any]) -> Dict[str, Metric]:
+    """Builds Metric objects from the entries given as dictionaries."""
+    result = {}
+    for name, metric in metrics.items():
+        if not isinstance(metric, Metric):
+            specification = dict(metric or {})
+            specification.setdefault("name", name)
+            metric = Metric(**specification)
+        result[name] = metric
+    return result
 
 
 def _check_config_validity(config: Dict[str, Any]) -> None:
@@ -19,15 +77,22 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
 
     Raises:
         ValueError: If any of the following conditions are met:
+            - A key is unknown.
             - The 'profile' parameter is not one of "exponential", "cubic", or "linear".
             - The 'cubic_steepness' parameter is not between 0 and 100 (inclusive).
             - The 'tolerance_parameter' parameter is not between 0 and 1 (exclusive for 1).
             - The 'exp_beta_bounds' parameter is not a pair of values or the lower bound is not strictly less than the upper bound.
-            - The 'exp_beta_increments' parameter is an empty list, contains negative values, or is not in decreasing order.
+            - The 'exp_beta_increments' parameter is an empty list, contains values which are not strictly positive, or is not in decreasing order.
             - The 'exp_metric_target' or 'exp_tuning_metric' parameters are strings rejected by 'compile_expression'.
     """
+    valid_keys = _default_parameters().keys()
     for key, value in config.items():
-        if key == "profile":
+        if key not in valid_keys:
+            raise ValueError(
+                f"Unknown configuration key '{key}' (valid keys: {sorted(valid_keys)})."
+            )
+
+        elif key == "profile":
             if value not in {"exponential", "cubic", "linear"}:
                 raise ValueError(
                     f"Provided '{key}' ({value}) not in {tuple(['exponential', 'cubic', 'linear'])}."
@@ -66,7 +131,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                 raise ValueError(
                     f"Provided '{key}' ({value}) inconsistent (must be in decreasing order)."
                 )
-            if any(v < 0 for v in value):
+            if any(v <= 0 for v in value):
                 raise ValueError(
                     f"Provided '{key}' ({value}) out of range (must be strictly positive)."
                 )
@@ -85,67 +150,87 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                 )
 
 
-class _ScoreConfig:
-    """Manages configuration and metrics for scoring."""
+class ScoringConfig:
+    """Holds the parameters and the metrics used to compute scores.
 
-    def __init__(self) -> None:
-        """Initializes a ScoreConfig object.
+    An instance is ready to use once created. Pass it to 'compute_scores' or
+    'compute_leaf_scores' through their 'config' argument; without it, they use
+    the default configuration, which 'configure_scoring' modifies.
 
-        Class attributes:
-            config (Dict[str, Any]): Configuration parameters for scoring profiles.
-            metrics (Dict[str, Metric]): Collection of metrics for evaluation.
-            _cubic_scoring (Callable[[float], float]): Cubic scoring function (initialized after configuration).
-            _linear_scoring (Callable[[float], float]): Linear scoring function (initialized after configuration).
-            _tuning_metric (Callable[[Sequence[float]], float]): Tuning metric function for exponential profile (initialized after configuration).
-            _metric_target (Callable[[Sequence[float]], float]): Target function for exponential profile (initialized after configuration).
-            _is_ready (bool): Flag indicating if the configuration is ready for use.
+    Attributes:
+        config (Dict[str, Any]): Parameters of the scoring profiles. Modify them
+            with 'update', which checks them.
+        metrics (Dict[str, Metric]): Available metrics, by name.
+    """
+
+    def __init__(
+        self,
+        yaml_file: Optional[str] = None,
+        config: Optional[Dict[str, Any]] = None,
+        metrics: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Creates a configuration from the defaults and the given overrides.
+
+        Args:
+            yaml_file (str, optional): Path to a YAML file containing configuration parameters.
+            config (Dict[str, Any], optional): Parameters overriding the YAML settings.
+            metrics (Dict[str, Any], optional): Metrics to add or replace, as
+                'Metric' objects or dictionaries of their arguments.
+
+        Raises:
+            ValueError: If there are issues with the parameters or compatibility between them.
         """
-        self.config: Dict[str, Any] = {
-            "profile": "cubic",
-            "tolerance_parameter": 0,
-            "cubic_steepness": 50,
-            "exp_beta_bounds": (1, 30),
-            "exp_beta_increments": [1, 0.1, 0.01],
-            "exp_tuning_metric": lambda score: np.std(score),
-            "exp_metric_target": lambda metric: max(metric),
-        }
-        self.metrics: Dict[str, Metric] = {
-            "NSD": Metric(
-                name="NSD",
-                bounds=(0, None),
-                transform=lambda x: -abs(x - 1),
-            ),
-            "CC": Metric(
-                name="CC",
-                bounds=(-1, 1),
-                transform=lambda x: x - 1,
-            ),
-            "MB": Metric(
-                name="MB",
-                bounds=(None, None),
-                transform=lambda x: -abs(x),
-            ),
-        }
-
+        self.config: Dict[str, Any]
+        self.metrics: Dict[str, Metric]
         self._cubic_scoring: Callable[[float], float]
         self._linear_scoring: Callable[[float], float]
         self._tuning_metric: Callable[[Sequence[float]], float]
         self._metric_target: Callable[[Sequence[float]], float]
-
-        self._is_ready: bool = False
+        self.reset()
+        self.update(yaml_file=yaml_file, config=config, metrics=metrics)
 
     def reset(self) -> None:
-        self.__init__()  # type: ignore[misc]
+        """Goes back to the default parameters and metrics."""
+        self.config = _default_parameters()
+        self.metrics = _default_metrics()
+        self._configure_scoring_profiles()
 
-    @property
-    def is_ready(self) -> bool:
-        """Indicates whether the ScoreConfig is fully configured and ready for use."""
-        return self._is_ready
+    def update(
+        self,
+        yaml_file: Optional[str] = None,
+        config: Optional[Dict[str, Any]] = None,
+        metrics: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Overrides parameters and metrics, first from the file, then from the arguments.
 
-    def set_ready(self) -> None:
-        """Sets the ScoreConfig as ready."""
-        # Maybe some checks?
-        self._is_ready = True
+        Nothing is modified if any of the overrides is invalid.
+
+        Args:
+            yaml_file (str, optional): Path to a YAML file containing configuration parameters.
+            config (Dict[str, Any], optional): Parameters overriding the YAML settings.
+            metrics (Dict[str, Any], optional): Metrics to add or replace.
+
+        Raises:
+            ValueError: If there are issues with the parameters or compatibility between them.
+        """
+        file_config: Dict[str, Any] = {}
+        file_metrics: Dict[str, Any] = {}
+        if yaml_file is not None:
+            file_config, file_metrics = _read_yaml(yaml_file)
+        new_config = {**file_config, **(config or {})}
+        _check_config_validity(file_config)
+        _check_config_validity(new_config)
+
+        candidate = copy.copy(self)
+        candidate.config = {**self.config, **new_config}
+        candidate.metrics = {
+            **self.metrics,
+            **_to_metrics(file_metrics),
+            **_to_metrics(metrics or {}),
+        }
+        candidate._check_compatibility()
+        candidate._configure_scoring_profiles()
+        self.__dict__.update(candidate.__dict__)
 
     def _check_compatibility(self) -> None:
         """Verifies compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
@@ -162,58 +247,6 @@ class _ScoreConfig:
                 f"({self.config['exp_beta_bounds']}): the first increment must be "
                 "smaller than the range."
             )
-
-    def update_from_dict(
-        self,
-        config: Optional[Dict[str, Any]] = None,
-        metrics: Optional[Dict[str, Any]] = None,
-        check_compatibility: bool = True,
-    ) -> None:
-        """Updates the configuration and metrics from a dictionary.
-
-        Args:
-            config (Dict[str, Any]): Configuration parameters to update.
-            metrics (Dict[str, Any]): Metric definitions to update.
-            check_compatibility (bool): Whether to check compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
-        """
-        config = config or {}
-        metrics = metrics or {}
-        _check_config_validity(config)
-        self.config.update(config)
-
-        if check_compatibility:
-            self._check_compatibility()
-
-        if metrics and not isinstance(list(metrics.values())[0], Metric):
-            self.metrics.update(
-                {
-                    name: (
-                        Metric(name=name, **metric)
-                        if "name" not in metric.keys()
-                        else Metric(**metric)
-                    )
-                    for name, metric in metrics.items()
-                }
-            )
-        else:
-            self.metrics.update(metrics)
-
-    def update_from_yaml(
-        self, yaml_file: str, check_compatibility: bool = True
-    ) -> None:
-        """Updates the configuration and metrics from a YAML file.
-
-        Args:
-            yaml_file (str): Path to the YAML configuration file.
-            check_compatibility (bool): Whether to check compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
-        """
-        with open(yaml_file, "r") as file:
-            data = yaml.safe_load(file)
-            config = data.get("config", {})
-            metrics = data.get("metrics", {})
-        self.update_from_dict(
-            config=config, metrics=metrics, check_compatibility=check_compatibility
-        )
 
     def _configure_exponential_scoring(self) -> None:
         """Configures the exponential scoring profile.
@@ -277,40 +310,29 @@ class _ScoreConfig:
 
         self._linear_scoring = linear_scoring
 
-    def configure_scoring_profiles(self) -> None:
-        """Configures the appropriate scoring profile based on the 'profile' setting.
-
-        This method initializes the scoring function
-        (_cubic_scoring, _linear_scoring, or _exp_scoring)
-        corresponding to the profile specified in the config.
-        """
-        if self.config["profile"] == "exponential":
-            self._configure_exponential_scoring()
-        elif self.config["profile"] == "cubic":
-            self._configure_cubic_scoring()
-        elif self.config["profile"] == "linear":
-            self._configure_linear_scoring()
+    def _configure_scoring_profiles(self) -> None:
+        """Builds the functions of every scoring profile from the parameters."""
+        self._configure_exponential_scoring()
+        self._configure_cubic_scoring()
+        self._configure_linear_scoring()
 
 
-_config = _ScoreConfig()
+# The default configuration, used when none is given
+_config = ScoringConfig()
 
 
 def configure(
     yaml_file: Optional[str] = None,
     config: Optional[Dict[str, Any]] = None,
-    metrics: Optional[Dict[str, Metric]] = None,
+    metrics: Optional[Dict[str, Any]] = None,
     reset: bool = False,
 ) -> None:
-    """Configures the scoring system.
-
-    This function sets up the scoring configuration by loading parameters from
-    a YAML file (if provided), updating the configuration with additional
-    parameters, and then configuring the appropriate scoring profiles.
+    """Modifies the default scoring configuration.
 
     Args:
         yaml_file (str, optional): Path to a YAML file containing configuration parameters.
         config (Dict[str, Any], optional): Additional configuration parameters to override the YAML settings.
-        metrics (Dict[str, Metric], optional): Custom metrics to be added or updated.
+        metrics (Dict[str, Any], optional): Custom metrics to be added or updated.
         reset(bool, optional): Boolean for cancelling previous configurations and start over from the defaults.
             Defaults to False.
 
@@ -318,12 +340,7 @@ def configure(
         ValueError: If there are issues with the configuration parameters or compatibility between them.
     """
     if reset:
-        _config.reset()
-    # Overrides with parameters provided in 'yaml_file'
-    if yaml_file is not None:
-        _config.update_from_yaml(yaml_file, check_compatibility=False)
-    # Overrides with parameters provided in argument + Checks compatibility
-    _config.update_from_dict(config=config, metrics=metrics)
-    # Runs configuration-dependent initializations
-    _config.configure_scoring_profiles()
-    _config.set_ready()
+        new = ScoringConfig(yaml_file=yaml_file, config=config, metrics=metrics)
+        _config.__dict__.update(new.__dict__)
+    else:
+        _config.update(yaml_file=yaml_file, config=config, metrics=metrics)

@@ -1,6 +1,15 @@
+import pandas as pd
 import pytest
 
-from scoringtree import configure_scoring
+from scoringtree import (
+    Metric,
+    ScoringConfig,
+    bash_to_tree,
+    compute_leaf_scores,
+    compute_scores,
+    configure_scoring,
+)
+from scoringtree.score import _config
 
 
 class TestScoreConfig:
@@ -139,3 +148,80 @@ class TestScoreConfig:
         for config, error in config_error:
             with pytest.raises(error):
                 configure_scoring(config=config, reset=True)
+
+
+def snapshot():
+    return dict(_config.config), dict(_config.metrics)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        dict(config=dict(profile="linear", exp_beta_bounds=(1, 1.5))),
+        dict(config=dict(profile="linear"), metrics={"bad": dict(transform=3)}),
+    ],
+)
+def test_failed_update_leaves_configuration_untouched(overrides):
+    before = snapshot()
+    with pytest.raises((TypeError, ValueError)):
+        configure_scoring(**overrides)
+    assert snapshot() == before
+
+
+def test_misspelled_key_raises_ValueError():
+    with pytest.raises(ValueError, match="cubic_steepnes"):
+        configure_scoring(config=dict(cubic_steepnes=10))
+
+
+def test_zero_increment_raises_ValueError():
+    with pytest.raises(ValueError, match="exp_beta_increments"):
+        configure_scoring(config=dict(exp_beta_increments=[1, 0]))
+
+
+@pytest.mark.parametrize("content", ["", "config:\nmetrics:\n", "metrics:\n  new:\n"])
+def test_empty_yaml_sections_are_accepted(tmp_path, content):
+    file = tmp_path / "config.yaml"
+    file.write_text(content, encoding="utf-8")
+    configure_scoring(str(file))
+
+
+def test_unknown_yaml_section_raises_ValueError(tmp_path):
+    file = tmp_path / "config.yaml"
+    file.write_text("metric:\n  new: {}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="metric"):
+        configure_scoring(str(file))
+
+
+def test_metrics_can_mix_objects_and_dictionaries():
+    configure_scoring(
+        metrics={"a": Metric(name="a"), "b": dict(bounds=(0, None))},
+    )
+    assert _config.metrics["b"].bounds == (0, None)
+
+
+class TestScoringConfig:
+    def test_is_independent_from_the_default(self):
+        linear = ScoringConfig(config=dict(profile="linear"))
+        assert linear.config["profile"] == "linear"
+        assert _config.config["profile"] == "cubic"
+
+    def test_two_configurations_give_independent_results(self):
+        data = pd.Series([-0.2, -1.0, -1.8])
+        metric = Metric(transform=lambda x: x)
+        cubic = ScoringConfig()
+        linear = ScoringConfig(config=dict(profile="linear"))
+        first, _ = compute_leaf_scores(data, metric, config=cubic)
+        other, _ = compute_leaf_scores(data, metric, config=linear)
+        again, _ = compute_leaf_scores(data, metric, config=cubic)
+        assert not first.equals(other)
+        pd.testing.assert_series_equal(first, again)
+
+    def test_compute_scores_uses_its_metrics(self):
+        config = ScoringConfig(metrics={"mine": dict(transform="lambda x: -abs(x)")})
+        root = bash_to_tree("a/{b,c}")
+        for child in root.children:
+            child.data = pd.Series([1.0, 2.0])
+            child.data_type = "mine"
+        assert compute_scores(root, config=config).data is not None
+        with pytest.raises(ValueError, match="/a/b.*mine"):
+            compute_scores(root)

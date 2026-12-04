@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from scoringtree import Metric, bash_to_tree, configure_scoring
-from scoringtree.score import _config, score
+from scoringtree.score import score
 
 
 class TestComputeLeafScores:
@@ -12,13 +12,10 @@ class TestComputeLeafScores:
         with pytest.raises(ValueError):
             score.compute_leaf_scores(data, metric)
 
-    def test_autoconf(self, rng):
-        metric = Metric()
+    def test_default_configuration_needs_no_setup(self, rng):
         data = pd.Series(rng.random(10))
-        _config.reset()
-        assert not _config.is_ready
-        score.compute_leaf_scores(data, metric)
-        assert _config.is_ready
+        scores, _ = score.compute_leaf_scores(data, Metric())
+        assert scores.between(0, 1).all()
 
     def test_linear(self, rng):
         metric = Metric()
@@ -155,18 +152,6 @@ class TestComputeLeafScores:
 
 
 class TestComputeScores:
-    def test_autoconf(self, rng):
-        _config.reset()
-        assert not _config.is_ready
-        data = pd.Series(rng.uniform(-1, 1, size=10))
-        root = bash_to_tree("a/{b,c}")
-        root.children[0].data = data
-        root.children[0].data_type = "CC"
-        root.children[1].data = data
-        root.children[1].data_type = "CC"
-        score.compute_scores(root)
-        assert _config.is_ready
-
     def test_null_data_raises_ValueError(self):
         root = bash_to_tree("a/{b,c}")
         assert root.children[0].data is None
