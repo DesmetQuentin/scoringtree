@@ -4,8 +4,6 @@ from scoringtree import bash_to_tree, find_name, preorder_iter
 from scoringtree.tree.export import print_tree
 from scoringtree.tree.weightednode import WeightedNode
 
-from .capture import capture
-
 
 class TestWeightedNode:
     def test_negative_weight_raises_ValueError(self):
@@ -81,7 +79,7 @@ class TestWeightedNode:
             == find_name(root, "b").rweight * find_name(root, "e").rweight
         )
 
-    def test_show(self):
+    def test_show(self, capture):
         node = WeightedNode("name", weight=1, data=1, data_type="ID")
         expected = capture(print_tree, node)
         actual = capture(node.show)
@@ -179,3 +177,16 @@ class TestWeightedNode:
         assert find_name(root_target, "f").rweight == 2 / 5
         assert find_name(root_target, "b").rweight == 1 / 5
         assert find_name(root_target, "c").rweight == 2 / 5
+
+    @pytest.mark.xfail(strict=True, reason="bug: 0 is falsy, so it is not checked")
+    def test_zero_weight_raises_ValueError(self):
+        with pytest.raises(ValueError):
+            WeightedNode("name", weight=0)
+
+    @pytest.mark.xfail(strict=True, reason="bug: crashes when data_type is None")
+    def test_aggregate_children_data_without_datatype(self):
+        root = bash_to_tree("a/{b,c}")
+        for node in root.children:
+            node.data = 1
+        root.aggregate_children_data()
+        assert root.data == 1

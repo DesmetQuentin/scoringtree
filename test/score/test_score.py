@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 import pytest
 
@@ -13,25 +12,25 @@ class TestComputeLeafScores:
         with pytest.raises(ValueError):
             score.compute_leaf_scores(data, metric)
 
-    def test_autoconf(self):
+    def test_autoconf(self, rng):
         metric = Metric()
-        data = pd.Series(np.random.rand(10))
+        data = pd.Series(rng.random(10))
         _config.reset()
         assert not _config.is_ready
         score.compute_leaf_scores(data, metric)
         assert _config.is_ready
 
-    def test_linear(self):
+    def test_linear(self, rng):
         metric = Metric()
-        data = pd.Series(np.random.rand(10))
+        data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="linear"), reset=True)
         scores, flag = score.compute_leaf_scores(data, metric)
         assert scores.between(0, 1).all()
         assert flag == 0
 
-    def test_cubic(self):
+    def test_cubic(self, rng):
         metric = Metric()
-        data = pd.Series(np.random.rand(10))
+        data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores, flag = score.compute_leaf_scores(data, metric)
         assert scores.between(0, 1).all()
@@ -87,22 +86,33 @@ class TestComputeLeafScores:
         assert scores.between(0, 1).all()
         assert flag == 1
 
-    def test_reference_equal_to_data_changes_nothing(self):
+    def test_reference_equal_to_data_changes_nothing(self, rng):
         metric = Metric()
-        data = pd.Series(np.random.rand(10))
+        data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores, _ = score.compute_leaf_scores(data, metric)
         scores_ref, _ = score.compute_leaf_scores(data, metric, reference=data)
         pd.testing.assert_series_equal(scores, scores_ref)
 
-    def test_subset_on_reference_scale_matches_ensemble(self):
+    def test_subset_on_reference_scale_matches_ensemble(self, rng):
         metric = Metric()
-        data = pd.Series(np.random.rand(10))
+        data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores, _ = score.compute_leaf_scores(data, metric)
         subset = data.iloc[[2, 5]]
         scores_sub, _ = score.compute_leaf_scores(subset, metric, reference=data)
         pd.testing.assert_series_equal(scores.iloc[[2, 5]], scores_sub)
+
+    @pytest.mark.xfail(strict=True, reason="bug: tied optima crash the beta search")
+    def test_exponential_tied_optima_flags_non_convergence(self):
+        configure_scoring(config=dict(profile="exponential"), reset=True)
+        _, flag = score.compute_leaf_scores(pd.Series([-1.0, -1.0]), Metric())
+        assert flag == 1
+
+    @pytest.mark.xfail(strict=True, reason="open issue: a perfect ensemble scores 0")
+    def test_perfect_ensemble_gets_perfect_score(self):
+        scores, _ = score.compute_leaf_scores(pd.Series([0.0, 0.0]), Metric())
+        assert (scores == 1).all()
 
     def test_invalid_reference_raises_ValueError(self):
         metric = Metric(bounds=(1, 2))
@@ -112,10 +122,10 @@ class TestComputeLeafScores:
 
 
 class TestComputeScores:
-    def test_autoconf(self):
+    def test_autoconf(self, rng):
         _config.reset()
         assert not _config.is_ready
-        data = pd.Series(np.random.uniform(-1, 1, size=10))
+        data = pd.Series(rng.uniform(-1, 1, size=10))
         root = bash_to_tree("a/{b,c}")
         root.children[0].data = data
         root.children[0].data_type = "CC"
@@ -131,9 +141,9 @@ class TestComputeScores:
         with pytest.raises(ValueError):
             score.compute_scores(root)
 
-    def test_null_datatype_raises_ValueError(self):
+    def test_null_datatype_raises_ValueError(self, rng):
         root = bash_to_tree("a/{b,c}")
-        data = pd.Series(np.random.uniform(-1, 1, size=10))
+        data = pd.Series(rng.uniform(-1, 1, size=10))
         root.children[0].data = data
         root.children[1].data = data
         assert root.children[0].data_type is None
@@ -155,11 +165,11 @@ class TestComputeScores:
         with pytest.raises(RuntimeError):
             score.compute_scores(root)
 
-    def test_subset_on_reference_scale_matches_ensemble(self):
+    def test_subset_on_reference_scale_matches_ensemble(self, rng):
         configure_scoring(config=dict(profile="cubic"), reset=True)
         ensemble = bash_to_tree("a/{b,c}")
         for child in ensemble.children:
-            child.data = pd.Series(np.random.uniform(-1, 1, size=10))
+            child.data = pd.Series(rng.uniform(-1, 1, size=10))
             child.data_type = "CC"
         subset = bash_to_tree("a/{b,c}")
         for child, ens_child in zip(subset.children, ensemble.children):
@@ -169,11 +179,11 @@ class TestComputeScores:
         scores_sub = score.compute_scores(subset, reference=ensemble)
         pd.testing.assert_series_equal(scores.data.iloc[[2, 5]], scores_sub.data)
 
-    def test_missing_reference_data_raises_ValueError(self):
+    def test_missing_reference_data_raises_ValueError(self, rng):
         configure_scoring(config=dict(profile="cubic"), reset=True)
         root = bash_to_tree("a/{b,c}")
         for child in root.children:
-            child.data = pd.Series(np.random.uniform(-1, 1, size=10))
+            child.data = pd.Series(rng.uniform(-1, 1, size=10))
             child.data_type = "CC"
         reference = bash_to_tree("a/{b,c}")
         reference.children[0].data = root.children[0].data

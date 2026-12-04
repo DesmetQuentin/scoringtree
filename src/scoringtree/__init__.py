@@ -58,6 +58,7 @@ from .tree import (
     newick_to_tree,
     polars_to_tree,
     polars_to_tree_by_relation,
+    print_tree,
     prune_tree,
     replace_logic,
     set_children_weight,
