@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scoringtree"
-version = "1.6.0"
+version = "1.7.0"
 description = "Score computation with tree-structured data for Python."
 authors = [{ name = "Quentin Desmet", email = "desmetque@gmail.com" }]
 license = "MIT"
