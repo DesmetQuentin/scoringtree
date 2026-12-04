@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, TypeVar
 
 import pandas as pd
@@ -1035,7 +1036,7 @@ def dir_to_tree(
                 full_path = os.path.relpath(
                     os.path.join(root, dir), os.path.split(root_path)[0]
                 )
-                output_dirs.append(full_path)
+                output_dirs.append(Path(full_path).as_posix())  # '/' separators
 
         return output_dirs
 
