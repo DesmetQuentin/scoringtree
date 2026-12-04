@@ -1,6 +1,12 @@
 from importlib.metadata import version
 
-from .score import Metric, ScoringConfig, compute_leaf_scores, compute_scores
+from .score import (
+    ConvergenceError,
+    Metric,
+    ScoringConfig,
+    compute_leaf_scores,
+    compute_scores,
+)
 from .score import configure as configure_scoring
 from .tree import (
     WeightedNode,

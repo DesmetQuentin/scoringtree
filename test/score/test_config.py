@@ -210,9 +210,9 @@ class TestScoringConfig:
         metric = Metric(transform=lambda x: x)
         cubic = ScoringConfig()
         linear = ScoringConfig(config=dict(profile="linear"))
-        first, _ = compute_leaf_scores(data, metric, config=cubic)
-        other, _ = compute_leaf_scores(data, metric, config=linear)
-        again, _ = compute_leaf_scores(data, metric, config=cubic)
+        first = compute_leaf_scores(data, metric, config=cubic)
+        other = compute_leaf_scores(data, metric, config=linear)
+        again = compute_leaf_scores(data, metric, config=cubic)
         assert not first.equals(other)
         pd.testing.assert_series_equal(first, again)
 
