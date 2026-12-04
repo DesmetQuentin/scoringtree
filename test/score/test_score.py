@@ -108,10 +108,34 @@ class TestComputeLeafScores:
         _, flag = score.compute_leaf_scores(pd.Series([-1.0, -1.0]), Metric())
         assert flag == 1
 
-    @pytest.mark.xfail(strict=True, reason="open issue: a perfect ensemble scores 0")
-    def test_perfect_ensemble_gets_perfect_score(self):
-        scores, _ = score.compute_leaf_scores(pd.Series([0.0, 0.0]), Metric())
+    def test_perfect_ensemble_is_refused_by_default(self):
+        with pytest.raises(ValueError, match="Perfect ensemble"):
+            score.compute_leaf_scores(pd.Series([0.0, 0.0]), Metric())
+
+    @pytest.mark.parametrize("profile", ["cubic", "linear", "exponential"])
+    def test_perfect_ensemble_scores_1_without_raise_error(self, profile):
+        configure_scoring(config=dict(profile=profile), reset=True)
+        scores, flag = score.compute_leaf_scores(
+            pd.Series([0.0, 0.0]), Metric(), raise_error=False
+        )
         assert (scores == 1).all()
+        assert flag == 0
+
+    @pytest.mark.parametrize("raise_error", [True, False])
+    def test_imperfect_data_on_perfect_reference_is_always_refused(self, raise_error):
+        with pytest.raises(ValueError, match="Perfect reference"):
+            score.compute_leaf_scores(
+                pd.Series([0.0, 1.0]),
+                Metric(),
+                reference=pd.Series([0.0, 0.0]),
+                raise_error=raise_error,
+            )
+
+    def test_perfect_data_on_imperfect_reference_scores_1(self):
+        scores, _ = score.compute_leaf_scores(
+            pd.Series([0.0, 0.0]), Metric(), reference=pd.Series([0.0, 1.0])
+        )
+        assert scores.to_list() == pytest.approx([1, 1])
 
     def test_metric_target_outside_tuning_values_raises_ValueError(self):
         configure_scoring(
@@ -196,3 +220,12 @@ class TestComputeScores:
         reference.children[0].data = root.children[0].data
         with pytest.raises(ValueError):
             score.compute_scores(root, reference=reference)
+
+    def test_perfect_leaf_is_refused_with_its_path(self):
+        root = bash_to_tree("a/{b,c}")
+        for child in root.children:
+            child.data = pd.Series([1.0, 1.0])
+            child.data_type = "CC"
+        with pytest.raises(ValueError, match="/a/b.*Perfect ensemble"):
+            score.compute_scores(root)
+        assert (score.compute_scores(root, raise_error=False).data == 1).all()

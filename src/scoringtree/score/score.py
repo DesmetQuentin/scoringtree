@@ -45,6 +45,12 @@ def _apply_delta_sigma(data: Series, reference: Optional[Series] = None) -> Seri
     return sigma * (data + delta)
 
 
+def _is_perfect(data: Series) -> bool:
+    """Checks whether all standardized values are ideal (0), ignoring NaNs."""
+    values = data.dropna()
+    return not values.empty and bool((values == 0).all())
+
+
 def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
     """Applies exponential scoring to the input data and returns the scored data and convergence flag.
 
@@ -127,7 +133,10 @@ def _apply_linear_scoring(data: Series) -> Tuple[Series, int]:
 
 
 def compute_leaf_scores(
-    data_: Series, metric: Metric, reference: Optional[Series] = None
+    data_: Series,
+    metric: Metric,
+    reference: Optional[Series] = None,
+    raise_error: bool = True,
 ) -> Tuple[Series, int]:
     """Computes scores for leaf nodes based on the provided data and metric.
 
@@ -147,6 +156,10 @@ def compute_leaf_scores(
             reference, not on the rest of `data` (e.g. to score a subset, or
             another period, on a fixed ensemble's scale). The exponential
             profile still tunes its beta on `data`.
+        raise_error (bool, optional): What to do with a perfect ensemble (all
+            values ideal), which is pointless to rank. If True (default), raise a
+            ValueError; if False, give a score of 1 to every value. Imperfect
+            data on a perfect reference is refused in any case.
 
     Returns:
         Tuple[Series, int]: A tuple containing:
@@ -154,7 +167,9 @@ def compute_leaf_scores(
             - An exit flag (0 if successful, 1 if exponential scoring did not converge).
 
     Raises:
-        ValueError: If the data is invalid for the metric.
+        ValueError: If the data is invalid for the metric, if the ensemble is
+            perfect (unless `raise_error` is False), or if the reference is
+            perfect while the data is not.
     """
     if not _config.is_ready:
         log.info("Auto-run 'scoringtree.configure_scoring()'...")
@@ -175,6 +190,24 @@ def compute_leaf_scores(
     data = data.apply(metric.transform)
     if reference is not None:
         reference = reference.apply(metric.transform)
+
+    # A perfect ensemble has no scale: its average cannot be centered around -1
+    if _is_perfect(data if reference is None else reference):
+        if reference is not None and not _is_perfect(data):
+            raise ValueError(
+                f"Perfect reference for metric '{metric.name}': all its values are "
+                "ideal, so it provides no scale to score imperfect data."
+            )
+        if raise_error:
+            raise ValueError(
+                f"Perfect ensemble for metric '{metric.name}': all values are ideal, "
+                "so there is nothing to rank. Use 'raise_error=False' to give them "
+                "all a score of 1."
+            )
+        log.warning(
+            f"Perfect ensemble for metric '{metric.name}': all scores set to 1."
+        )
+        return data.where(data.isna(), 1.0).astype(float), 0
 
     # 3. Applies tolerance (delta) and scale factor (sigma)
     # - Tolerance shifts data rightward, towards 0 (ideal value)
@@ -214,7 +247,9 @@ def _check_leaf_score_exit(flag: int, name: str) -> None:
         )
 
 
-def compute_scores(root_: T, reference: Optional[T] = None) -> T:
+def compute_scores(
+    root_: T, reference: Optional[T] = None, raise_error: bool = True
+) -> T:
     """Computes scores for all nodes in a tree, starting from the leaves.
 
     This function performs a post-order traversal of the tree. For each leaf
@@ -227,13 +262,16 @@ def compute_scores(root_: T, reference: Optional[T] = None) -> T:
             ensemble on leaves at the same paths. When given, each leaf is
             scored on the scale of the reference's data (see
             `compute_leaf_scores`).
+        raise_error (bool, optional): Whether to refuse leaves holding a perfect
+            ensemble (default) or to score them 1 (see `compute_leaf_scores`).
 
     Returns:
         T: The root node of the tree with updated scores.
 
     Raises:
         ValueError: If a leaf node is missing data or data type information,
-            or (with `reference`) if a leaf has no data in the reference.
+            if (with `reference`) a leaf has no data in the reference, or if a
+            leaf cannot be scored (see `compute_leaf_scores`).
     """
     if not _config.is_ready:
         log.info("Auto-run 'scoringtree.configure_scoring()'...")
@@ -262,9 +300,15 @@ def compute_scores(root_: T, reference: Optional[T] = None) -> T:
                         "Can't compute leaf scores."
                     )
                 ref_data = ref_node.data
-            node.data, exit_flag = compute_leaf_scores(
-                node_.data, _config.metrics[node_.data_type], ref_data
-            )
+            metric = _config.metrics[node_.data_type]
+            try:
+                node.data, exit_flag = compute_leaf_scores(
+                    node_.data, metric, ref_data, raise_error
+                )
+            except ValueError as e:
+                raise ValueError(
+                    f"Can't compute leaf scores for {node.path_name}. {e}"
+                ) from e
             _check_leaf_score_exit(exit_flag, node.path_name)
             node.data_type = f"Leaf scores (from {node_.data_type})"
 
