@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=WeightedNode)
 
 
-def _apply_delta_sigma(data: Series, reference: Optional[Series] = None) -> Series:
+def _apply_delta_sigma(data: Series, scale_ensemble: Optional[Series] = None) -> Series:
     """Apply tolerance and scale factor to the input data.
 
     This function transforms the input data by adding a tolerance delta
@@ -31,17 +31,17 @@ def _apply_delta_sigma(data: Series, reference: Optional[Series] = None) -> Seri
 
     Args:
         data: The input pandas Series to be transformed.
-        reference: Optional standardized pandas Series from which delta and
+        scale_ensemble: Optional standardized pandas Series from which delta and
             sigma are computed instead of `data` (the ensemble average of
-            `reference`, not of `data`, is then centered around -1).
+            `scale_ensemble`, not of `data`, is then centered around -1).
 
     Returns:
         The transformed pandas Series after applying the transformation.
     """
-    if reference is None:
-        reference = data
-    delta = _config.config["tolerance_parameter"] * abs(max(reference))
-    sigma = 1 / abs((reference + delta).mean())
+    if scale_ensemble is None:
+        scale_ensemble = data
+    delta = _config.config["tolerance_parameter"] * abs(max(scale_ensemble))
+    sigma = 1 / abs((scale_ensemble + delta).mean())
     return sigma * (data + delta)
 
 
@@ -135,7 +135,7 @@ def _apply_linear_scoring(data: Series) -> Tuple[Series, int]:
 def compute_leaf_scores(
     data_: Series,
     metric: Metric,
-    reference: Optional[Series] = None,
+    scale_ensemble: Optional[Series] = None,
     raise_error: bool = True,
 ) -> Tuple[Series, int]:
     """Computes scores for leaf nodes based on the provided data and metric.
@@ -150,16 +150,16 @@ def compute_leaf_scores(
     Args:
         data (Series): The pandas Series containing the data for the leaf node.
         metric (Metric): The metric object defining the scoring criteria.
-        reference (Series, optional): Data of a reference ensemble, from which
+        scale_ensemble (Series, optional): Data of a scaling ensemble, from which
             the tolerance and the scale factor (step 3) are computed instead of
             `data`. Each score then depends only on its own data and on the
-            reference, not on the rest of `data` (e.g. to score a subset, or
-            another period, on a fixed ensemble's scale). The exponential
+            scaling ensemble, not on the rest of `data` (e.g. to score a subset,
+            or another period, on a fixed ensemble's scale). The exponential
             profile still tunes its beta on `data`.
         raise_error (bool, optional): What to do with a perfect ensemble (all
             values ideal), which is pointless to rank. If True (default), raise a
             ValueError; if False, give a score of 1 to every value. Imperfect
-            data on a perfect reference is refused in any case.
+            data on a perfect scaling ensemble is refused in any case.
 
     Returns:
         Tuple[Series, int]: A tuple containing:
@@ -168,7 +168,7 @@ def compute_leaf_scores(
 
     Raises:
         ValueError: If the data is invalid for the metric, if the ensemble is
-            perfect (unless `raise_error` is False), or if the reference is
+            perfect (unless `raise_error` is False), or if the scaling ensemble is
             perfect while the data is not.
     """
     if not _config.is_ready:
@@ -178,8 +178,13 @@ def compute_leaf_scores(
     # 1. Data validity check
     if not (data_.apply(metric.valid_data)).all():
         raise ValueError(f"Invalid data ({data_}) for metric '{metric.name}'")
-    if reference is not None and not (reference.apply(metric.valid_data)).all():
-        raise ValueError(f"Invalid reference ({reference}) for metric '{metric.name}'")
+    if (
+        scale_ensemble is not None
+        and not (scale_ensemble.apply(metric.valid_data)).all()
+    ):
+        raise ValueError(
+            f"Invalid scale_ensemble ({scale_ensemble}) for metric '{metric.name}'"
+        )
     data = data_.copy()
 
     # 2. Standardization: x -> X
@@ -188,15 +193,15 @@ def compute_leaf_scores(
     # - X increases with performance
     # - 0 corresponds to the ideal value
     data = data.apply(metric.transform)
-    if reference is not None:
-        reference = reference.apply(metric.transform)
+    if scale_ensemble is not None:
+        scale_ensemble = scale_ensemble.apply(metric.transform)
 
     # A perfect ensemble has no scale: its average cannot be centered around -1
-    if _is_perfect(data if reference is None else reference):
-        if reference is not None and not _is_perfect(data):
+    if _is_perfect(data if scale_ensemble is None else scale_ensemble):
+        if scale_ensemble is not None and not _is_perfect(data):
             raise ValueError(
-                f"Perfect reference for metric '{metric.name}': all its values are "
-                "ideal, so it provides no scale to score imperfect data."
+                f"Perfect scaling ensemble for metric '{metric.name}': all its "
+                "values are ideal, so it provides no scale to score imperfect data."
             )
         if raise_error:
             raise ValueError(
@@ -212,7 +217,7 @@ def compute_leaf_scores(
     # 3. Applies tolerance (delta) and scale factor (sigma)
     # - Tolerance shifts data rightward, towards 0 (ideal value)
     # - Scale factor centers the ensemble average around -1
-    data = _apply_delta_sigma(data, reference)
+    data = _apply_delta_sigma(data, scale_ensemble)
 
     # 4. Applies the chosen scoring profile
     if _config.config["profile"] == "exponential":
@@ -248,7 +253,7 @@ def _check_leaf_score_exit(flag: int, name: str) -> None:
 
 
 def compute_scores(
-    root_: T, reference: Optional[T] = None, raise_error: bool = True
+    root_: T, scale_ensemble: Optional[T] = None, raise_error: bool = True
 ) -> T:
     """Computes scores for all nodes in a tree, starting from the leaves.
 
@@ -258,9 +263,9 @@ def compute_scores(
 
     Args:
         root (T): The root node of the tree.
-        reference (T, optional): A tree holding the data of a reference
+        scale_ensemble (T, optional): A tree holding the data of a scaling
             ensemble on leaves at the same paths. When given, each leaf is
-            scored on the scale of the reference's data (see
+            scored on the scale of that ensemble's data (see
             `compute_leaf_scores`).
         raise_error (bool, optional): Whether to refuse leaves holding a perfect
             ensemble (default) or to score them 1 (see `compute_leaf_scores`).
@@ -270,7 +275,7 @@ def compute_scores(
 
     Raises:
         ValueError: If a leaf node is missing data or data type information,
-            if (with `reference`) a leaf has no data in the reference, or if a
+            if (with `scale_ensemble`) a leaf has no data in it, or if a
             leaf cannot be scored (see `compute_leaf_scores`).
     """
     if not _config.is_ready:
@@ -291,19 +296,19 @@ def compute_scores(
                 raise ValueError(
                     f"Missing data type for {node_.path_name}. Can't compute leaf scores."
                 )
-            ref_data = None
-            if reference is not None:
-                ref_node = find_full_path(reference, node.path_name)
-                if ref_node is None or ref_node.data is None:
+            scale_data = None
+            if scale_ensemble is not None:
+                scale_node = find_full_path(scale_ensemble, node.path_name)
+                if scale_node is None or scale_node.data is None:
                     raise ValueError(
-                        f"Missing reference data for {node.path_name}. "
+                        f"Missing scaling ensemble data for {node.path_name}. "
                         "Can't compute leaf scores."
                     )
-                ref_data = ref_node.data
+                scale_data = scale_node.data
             metric = _config.metrics[node_.data_type]
             try:
                 node.data, exit_flag = compute_leaf_scores(
-                    node_.data, metric, ref_data, raise_error
+                    node_.data, metric, scale_data, raise_error
                 )
             except ValueError as e:
                 raise ValueError(

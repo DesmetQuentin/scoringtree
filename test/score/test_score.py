@@ -86,21 +86,21 @@ class TestComputeLeafScores:
         assert scores.between(0, 1).all()
         assert flag == 1
 
-    def test_reference_equal_to_data_changes_nothing(self, rng):
+    def test_scale_ensemble_equal_to_data_changes_nothing(self, rng):
         metric = Metric()
         data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores, _ = score.compute_leaf_scores(data, metric)
-        scores_ref, _ = score.compute_leaf_scores(data, metric, reference=data)
-        pd.testing.assert_series_equal(scores, scores_ref)
+        scores_scaled, _ = score.compute_leaf_scores(data, metric, scale_ensemble=data)
+        pd.testing.assert_series_equal(scores, scores_scaled)
 
-    def test_subset_on_reference_scale_matches_ensemble(self, rng):
+    def test_subset_on_given_scale_matches_ensemble(self, rng):
         metric = Metric()
         data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores, _ = score.compute_leaf_scores(data, metric)
         subset = data.iloc[[2, 5]]
-        scores_sub, _ = score.compute_leaf_scores(subset, metric, reference=data)
+        scores_sub, _ = score.compute_leaf_scores(subset, metric, scale_ensemble=data)
         pd.testing.assert_series_equal(scores.iloc[[2, 5]], scores_sub)
 
     def test_exponential_tied_optima_flags_non_convergence(self):
@@ -122,18 +122,20 @@ class TestComputeLeafScores:
         assert flag == 0
 
     @pytest.mark.parametrize("raise_error", [True, False])
-    def test_imperfect_data_on_perfect_reference_is_always_refused(self, raise_error):
-        with pytest.raises(ValueError, match="Perfect reference"):
+    def test_imperfect_data_on_perfect_scale_ensemble_is_always_refused(
+        self, raise_error
+    ):
+        with pytest.raises(ValueError, match="Perfect scaling ensemble"):
             score.compute_leaf_scores(
                 pd.Series([0.0, 1.0]),
                 Metric(),
-                reference=pd.Series([0.0, 0.0]),
+                scale_ensemble=pd.Series([0.0, 0.0]),
                 raise_error=raise_error,
             )
 
-    def test_perfect_data_on_imperfect_reference_scores_1(self):
+    def test_perfect_data_on_imperfect_scale_ensemble_scores_1(self):
         scores, _ = score.compute_leaf_scores(
-            pd.Series([0.0, 0.0]), Metric(), reference=pd.Series([0.0, 1.0])
+            pd.Series([0.0, 0.0]), Metric(), scale_ensemble=pd.Series([0.0, 1.0])
         )
         assert scores.to_list() == pytest.approx([1, 1])
 
@@ -145,11 +147,11 @@ class TestComputeLeafScores:
         with pytest.raises(ValueError):
             score.compute_leaf_scores(pd.Series([-1.0, -2.0]), Metric())
 
-    def test_invalid_reference_raises_ValueError(self):
+    def test_invalid_scale_ensemble_raises_ValueError(self):
         metric = Metric(bounds=(1, 2))
         data = pd.Series([1, 2])
         with pytest.raises(ValueError):
-            score.compute_leaf_scores(data, metric, reference=pd.Series([1, 3]))
+            score.compute_leaf_scores(data, metric, scale_ensemble=pd.Series([1, 3]))
 
 
 class TestComputeScores:
@@ -196,7 +198,7 @@ class TestComputeScores:
         with pytest.raises(RuntimeError):
             score.compute_scores(root)
 
-    def test_subset_on_reference_scale_matches_ensemble(self, rng):
+    def test_subset_on_given_scale_matches_ensemble(self, rng):
         configure_scoring(config=dict(profile="cubic"), reset=True)
         ensemble = bash_to_tree("a/{b,c}")
         for child in ensemble.children:
@@ -207,19 +209,19 @@ class TestComputeScores:
             child.data = ens_child.data.iloc[[2, 5]]
             child.data_type = "CC"
         scores = score.compute_scores(ensemble)
-        scores_sub = score.compute_scores(subset, reference=ensemble)
+        scores_sub = score.compute_scores(subset, scale_ensemble=ensemble)
         pd.testing.assert_series_equal(scores.data.iloc[[2, 5]], scores_sub.data)
 
-    def test_missing_reference_data_raises_ValueError(self, rng):
+    def test_missing_scale_ensemble_data_raises_ValueError(self, rng):
         configure_scoring(config=dict(profile="cubic"), reset=True)
         root = bash_to_tree("a/{b,c}")
         for child in root.children:
             child.data = pd.Series(rng.uniform(-1, 1, size=10))
             child.data_type = "CC"
-        reference = bash_to_tree("a/{b,c}")
-        reference.children[0].data = root.children[0].data
+        scale_ensemble = bash_to_tree("a/{b,c}")
+        scale_ensemble.children[0].data = root.children[0].data
         with pytest.raises(ValueError):
-            score.compute_scores(root, reference=reference)
+            score.compute_scores(root, scale_ensemble=scale_ensemble)
 
     def test_perfect_leaf_is_refused_with_its_path(self):
         root = bash_to_tree("a/{b,c}")
