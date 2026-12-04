@@ -31,7 +31,7 @@ def score_values(data, config):
     # Excludes values so close to ideal that the scale factor overflows
     largest = max(abs(v) for v in data)
     assume(largest == 0 or largest > 1e-6)
-    scores, _ = compute_leaf_scores(
+    scores = compute_leaf_scores(
         pd.Series(data),
         Metric(),
         raise_error=False,

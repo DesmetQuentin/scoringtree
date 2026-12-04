@@ -1,5 +1,5 @@
 import logging
-from typing import Optional, Tuple, TypeVar
+from typing import Optional, TypeVar
 
 import numpy as np
 from bigtree import find_full_path, postorder_iter
@@ -7,6 +7,7 @@ from pandas import Series
 
 from ..tree.weightednode import WeightedNode
 from .config import ScoringConfig, _config
+from .errors import ConvergenceError
 from .metric import Metric
 
 __all__ = [
@@ -54,10 +55,8 @@ def _is_perfect(data: Series) -> bool:
     return not values.empty and bool((values == 0).all())
 
 
-def _apply_exponential_scoring(
-    data: Series, config: ScoringConfig
-) -> Tuple[Series, int]:
-    """Applies exponential scoring to the input data and returns the scored data and convergence flag.
+def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
+    """Applies exponential scoring to the input data.
 
     This function iteratively searches for the optimal beta value for which
     the tuning metric satisfies a target. It applies an exponential scoring
@@ -68,14 +67,14 @@ def _apply_exponential_scoring(
         config: The scoring configuration.
 
     Returns:
-        A tuple containing:
-            - The transformed pandas Series
-                after applying exponential scoring.
-            - A convergence flag (0 if converged, 1 if not).
+        The transformed pandas Series after applying exponential scoring.
+
+    Raises:
+        ConvergenceError: If the optimal beta lies on the edge of the search range.
     """
     beta_bounds = config.config["exp_beta_bounds"]
     values = data.to_numpy(dtype=float)
-    convergence_flag: int = 0
+    converged = True
 
     for iteration, beta_inc in enumerate(config.config["exp_beta_increments"]):
         beta_iter = np.arange(
@@ -96,15 +95,23 @@ def _apply_exponential_scoring(
         # An optimum on the edge of the search range is not a converged one. The
         # lower edge only matters for the first pass, which spans the whole range.
         if beta_opt_i == len(beta_iter) - 1 or (iteration == 0 and beta_opt_i == 0):
-            convergence_flag = 1
+            converged = False
             break
 
         beta_bounds = (beta_opt - beta_inc, beta_opt + beta_inc)
 
-    return beta_opt**data, convergence_flag
+    scores = beta_opt**data
+    if not converged:
+        raise ConvergenceError(
+            "Beta iterations did not converge. Possible causes: a beta range too "
+            "narrow (see 'exp_beta_bounds') or a tolerance delta too large (see "
+            "'tolerance_parameter').",
+            scores,
+        )
+    return scores
 
 
-def _apply_cubic_scoring(data: Series, config: ScoringConfig) -> Tuple[Series, int]:
+def _apply_cubic_scoring(data: Series, config: ScoringConfig) -> Series:
     """Applies cubic scoring to the input data.
 
     This function uses the pre-configured cubic scoring function
@@ -115,14 +122,12 @@ def _apply_cubic_scoring(data: Series, config: ScoringConfig) -> Tuple[Series, i
         config: The scoring configuration.
 
     Returns:
-        A tuple containing:
-            - The transformed pandas Series after applying cubic scoring.
-            - A convergence flag (always 0 for cubic scoring).
+        The transformed pandas Series after applying cubic scoring.
     """
-    return data.apply(config._cubic_scoring), 0
+    return data.apply(config._cubic_scoring)
 
 
-def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Tuple[Series, int]:
+def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Series:
     """Applies linear scoring to the input data.
 
     This function uses the pre-configured linear scoring function
@@ -133,11 +138,9 @@ def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Tuple[Series, 
         config: The scoring configuration.
 
     Returns:
-        A tuple containing:
-            - The transformed pandas Series after applying linear scoring.
-            - A convergence flag (always 0 for linear scoring).
+        The transformed pandas Series after applying linear scoring.
     """
-    return data.apply(config._linear_scoring), 0
+    return data.apply(config._linear_scoring)
 
 
 def compute_leaf_scores(
@@ -146,7 +149,7 @@ def compute_leaf_scores(
     scale_ensemble: Optional[Series] = None,
     raise_error: bool = True,
     config: Optional[ScoringConfig] = None,
-) -> Tuple[Series, int]:
+) -> Series:
     """Computes scores for leaf nodes based on the provided data and metric.
 
     This function performs the following steps to compute scores:
@@ -173,14 +176,14 @@ def compute_leaf_scores(
             the one modified by 'configure_scoring'.
 
     Returns:
-        Tuple[Series, int]: A tuple containing:
-            - The pandas Series of computed scores for the leaf node.
-            - An exit flag (0 if successful, 1 if exponential scoring did not converge).
+        Series: The computed scores for the leaf node.
 
     Raises:
         ValueError: If the data is invalid for the metric, if the ensemble is
             perfect (unless `raise_error` is False), or if the scaling ensemble is
             perfect while the data is not.
+        ConvergenceError: If the beta search of the exponential profile does not
+            converge ('raise_error' does not affect this).
     """
     config = _config if config is None else config
 
@@ -221,7 +224,7 @@ def compute_leaf_scores(
         log.warning(
             f"Perfect ensemble for metric '{metric.name}': all scores set to 1."
         )
-        return data.where(data.isna(), 1.0).astype(float), 0
+        return data.where(data.isna(), 1.0).astype(float)
 
     # 3. Applies tolerance (delta) and scale factor (sigma)
     # - Tolerance shifts data rightward, towards 0 (ideal value)
@@ -230,35 +233,11 @@ def compute_leaf_scores(
 
     # 4. Applies the chosen scoring profile
     if config.config["profile"] == "exponential":
-        data, exit_flag = _apply_exponential_scoring(data, config)
+        return _apply_exponential_scoring(data, config)
     elif config.config["profile"] == "cubic":
-        data, exit_flag = _apply_cubic_scoring(data, config)
+        return _apply_cubic_scoring(data, config)
     else:  # 'linear'
-        data, exit_flag = _apply_linear_scoring(data, config)
-
-    return data, exit_flag
-
-
-def _check_leaf_score_exit(flag: int, name: str) -> None:
-    """Checks the exit flag from leaf score computation and raises an error if not converged.
-
-    This function is used to raise a RuntimeError if the
-    exponential scoring algorithm did not converge during leaf score
-    computation.
-
-    Args:
-        flag (int): The exit flag from the compute_leaf_scores function (0 for success, 1 for non-convergence).
-        name (str): The name of the node for which the scores were being computed.
-
-    Raises:
-        RuntimeError: If the flag indicates non-convergence of exponential scoring.
-    """
-    if flag == 1:
-        raise RuntimeError(
-            f"Beta iterations did not converge when computing the scores for {name}. "
-            "Possible causes: a beta range too narrow (see 'exp_beta_bounds') or a "
-            "tolerance delta too large (see 'tolerance_parameter')."
-        )
+        return _apply_linear_scoring(data, config)
 
 
 def compute_scores(
@@ -291,6 +270,7 @@ def compute_scores(
         ValueError: If a leaf node is missing data or data type information,
             if (with `scale_ensemble`) a leaf has no data in it, or if a
             leaf cannot be scored (see `compute_leaf_scores`).
+        ConvergenceError: If the exponential scoring of a leaf does not converge.
     """
     config = _config if config is None else config
 
@@ -324,14 +304,17 @@ def compute_scores(
                 )
             metric = config.metrics[node_.data_type]
             try:
-                node.data, exit_flag = compute_leaf_scores(
+                node.data = compute_leaf_scores(
                     node_.data, metric, scale_data, raise_error, config
                 )
             except ValueError as e:
                 raise ValueError(
                     f"Can't compute leaf scores for {node.path_name}. {e}"
                 ) from e
-            _check_leaf_score_exit(exit_flag, node.path_name)
+            except ConvergenceError as e:
+                raise ConvergenceError(
+                    f"Can't compute leaf scores for {node.path_name}. {e}", e.scores
+                ) from e
             node.data_type = f"Leaf scores (from {node_.data_type})"
 
         else:
