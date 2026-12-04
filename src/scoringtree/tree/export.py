@@ -42,12 +42,12 @@ def print_tree(
     Examples:
         **Printing tree**
 
-        >>> from bigtree import Node, print_tree
-        >>> root = Node("a", age=90)
-        >>> b = Node("b", age=65, parent=root)
-        >>> c = Node("c", age=60, parent=root)
-        >>> d = Node("d", age=40, parent=b)
-        >>> e = Node("e", age=35, parent=b)
+        >>> from scoringtree import WeightedNode, print_tree
+        >>> root = WeightedNode("a", age=90)
+        >>> b = WeightedNode("b", age=65, parent=root)
+        >>> c = WeightedNode("c", age=60, parent=root)
+        >>> d = WeightedNode("d", age=40, parent=b)
+        >>> e = WeightedNode("e", age=35, parent=b)
         >>> print_tree(root)
         a
         ├── b
@@ -89,8 +89,8 @@ def print_tree(
         a
         |-- b
         |   |-- d
-        |   '-- e
-        '-- c
+        |   `-- e
+        `-- c
 
         >>> print_tree(root, style="ascii")
         a

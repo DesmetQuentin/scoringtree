@@ -3,16 +3,14 @@ import pytest
 from scoringtree import bash_to_tree, nested_dict_to_tree
 from scoringtree.tree.export import print_tree
 
-from .capture import capture
-
 
 class TestPrintTree:
-    def test_wrong_attrbracket_raises_ValueError(self):
+    def test_wrong_attrbracket_raises_ValueError(self, capture):
         root = bash_to_tree("a/{b,c}")
         with pytest.raises(ValueError):
             capture(print_tree, root, all_attrs=True, attr_bracket=["("])
 
-    def test_show_attrs_weight(self):
+    def test_show_attrs_weight(self, capture):
         path_dict = {
             "name": "a",
             "age": 90,
@@ -39,7 +37,7 @@ class TestPrintTree:
         output2 = capture(print_tree, root, attr_list=["age"])
         assert output1 == output2
 
-    def test_wrong_weightsigns_raises_ValueError(self):
+    def test_wrong_weightsigns_raises_ValueError(self, capture):
         path_dict = {
             "name": "a",
             "age": 90,
@@ -65,7 +63,7 @@ class TestPrintTree:
         with pytest.raises(ValueError):
             capture(print_tree, root, weight_signs=["[", "]"])
 
-    def test_weightomitdetail(self):
+    def test_weightomitdetail(self, capture):
         path_dict = {
             "name": "a",
             "age": 90,
@@ -90,7 +88,7 @@ class TestPrintTree:
         root = nested_dict_to_tree(path_dict)
         capture(print_tree, root, weight_omit_detail=True)
 
-    def test_show_attrs_weight_data(self):
+    def test_show_attrs_weight_data(self, capture):
         path_dict = {
             "name": "a",
             "age": 90,
@@ -124,7 +122,7 @@ class TestPrintTree:
         output2 = capture(print_tree, root, attr_list=["age"])
         assert output1 == output2
 
-    def test_show_attrs_weight_data_datatype(self):
+    def test_show_attrs_weight_data_datatype(self, capture):
         path_dict = {
             "name": "a",
             "age": 90,

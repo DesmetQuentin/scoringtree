@@ -52,12 +52,12 @@ def str_to_tree(
     tree_prefix_list: List[str] = [],
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ):
-    """Wraps bigtree's 'str_to_tree' function, with different defaults.
+    r"""Wraps bigtree's 'str_to_tree' function, with different defaults.
 
     --- From bigtree: Construct tree from tree string
 
     Examples:
-        >>> from bigtree import str_to_tree
+        >>> from scoringtree import str_to_tree
         >>> tree_str = 'a\n├── b\n│   ├── d\n│   └── e\n│       ├── g\n│       └── h\n└── c\n    └── f'
         >>> root = str_to_tree(tree_str, tree_prefix_list=["├──", "└──"])
         >>> root.show()
@@ -111,7 +111,7 @@ def list_to_tree(
     - For example: Path strings should be "a/b", "a/c", "a/b/d" etc. and should not start with another root node.
 
     Examples:
-        >>> from bigtree import list_to_tree
+        >>> from scoringtree import list_to_tree
         >>> path_list = ["a/b", "a/c", "a/b/d", "a/b/e", "a/c/f", "a/b/e/g", "a/b/e/h"]
         >>> root = list_to_tree(path_list)
         >>> root.show()
@@ -160,7 +160,7 @@ def list_to_tree_by_relation(
     This error can be ignored by setting 'allow_duplicates' to be True.
 
     Examples:
-        >>> from bigtree import list_to_tree_by_relation
+        >>> from scoringtree import list_to_tree_by_relation
         >>> relations_list = [("a", "b"), ("a", "c"), ("b", "d"), ("b", "e"), ("c", "f"), ("e", "g"), ("e", "h")]
         >>> root = list_to_tree_by_relation(relations_list)
         >>> root.show()
@@ -215,7 +215,7 @@ def dict_to_tree(
     All attributes in 'path_attrs' will be added to the tree, including attributes with null values.
 
     Examples:
-        >>> from bigtree import dict_to_tree
+        >>> from scoringtree import dict_to_tree
         >>> path_dict = {
         ...     "a": {"age": 90},
         ...     "a/b": {"age": 65},
@@ -272,7 +272,7 @@ def nested_dict_to_tree(
     - 'value' of 'child_key' (List[Dict[str, Any]]): list of dict containing 'name_key' and 'child_key' (recursive).
 
     Examples:
-        >>> from bigtree import nested_dict_to_tree
+        >>> from scoringtree import nested_dict_to_tree
         >>> path_dict = {
         ...     "name": "a",
         ...     "age": 90,
@@ -348,7 +348,7 @@ def dataframe_to_tree(
 
     Examples:
         >>> import pandas as pd
-        >>> from bigtree import dataframe_to_tree
+        >>> from scoringtree import dataframe_to_tree
         >>> path_data = pd.DataFrame([
         ...     ["a", 90],
         ...     ["a/b", 65],
@@ -425,7 +425,7 @@ def dataframe_to_tree_by_relation(
 
     Examples:
         >>> import pandas as pd
-        >>> from bigtree import dataframe_to_tree_by_relation
+        >>> from scoringtree import dataframe_to_tree_by_relation
         >>> relation_data = pd.DataFrame([
         ...     ["a", None, 90],
         ...     ["b", "a", 65],
@@ -504,7 +504,8 @@ def polars_to_tree(
     - For example: Path strings should be "a/b", "a/c", "a/b/d" etc. and should not start with another root node.
 
     Examples:
-        >>>         >>> from bigtree import polars_to_tree
+        >>> import polars as pl
+        >>> from scoringtree import polars_to_tree
         >>> path_data = pl.DataFrame([
         ...     ["a", 90],
         ...     ["a/b", 65],
@@ -515,7 +516,8 @@ def polars_to_tree(
         ...     ["a/b/e/g", 10],
         ...     ["a/b/e/h", 6],
         ... ],
-        ...     schema=["PATH", "age"]
+        ...     schema=["PATH", "age"],
+        ...     orient="row",
         ... )
         >>> root = polars_to_tree(path_data)
         >>> root.show(attr_list=["age"])
@@ -580,7 +582,8 @@ def polars_to_tree_by_relation(
     Only attributes in 'attribute_cols' with non-null values will be added to the tree.
 
     Examples:
-        >>>         >>> from bigtree import polars_to_tree_by_relation
+        >>> import polars as pl
+        >>> from scoringtree import polars_to_tree_by_relation
         >>> relation_data = pl.DataFrame([
         ...     ["a", None, 90],
         ...     ["b", "a", 65],
@@ -591,7 +594,8 @@ def polars_to_tree_by_relation(
         ...     ["g", "e", 10],
         ...     ["h", "e", 6],
         ... ],
-        ...     schema=["child", "parent", "age"]
+        ...     schema=["child", "parent", "age"],
+        ...     orient="row",
         ... )
         >>> root = polars_to_tree_by_relation(relation_data)
         >>> root.show(attr_list=["age"])
@@ -654,7 +658,7 @@ def newick_to_tree(
     - If there are no node names, it will be auto-filled with convention 'nodeN' with N representing a number.
 
     Examples:
-        >>> from bigtree import newick_to_tree
+        >>> from scoringtree import newick_to_tree
         >>> root = newick_to_tree("((d,e)b,c)a")
         >>> root.show()
         a
@@ -675,7 +679,7 @@ def newick_to_tree(
         ...     "((d:40[&&NHX:species=human],e:35[&&NHX:species=human])b:65[&&NHX:species=human],c:60[&&NHX:species=human])a[&&NHX:species=human]",
         ...     length_attr="age",
         ... )
-        >>> root.show(all_attrs=True)
+        >>> root.show(attr_list=["age", "species"])
         a [species=human]
         ├── b [age=65, species=human]
         │   ├── d [age=40, species=human]
@@ -1070,43 +1074,23 @@ def file_to_tree(
     'comment_char'.
 
     Examples:
-        >>> with open("str.txt", "r") as f:
-        ...     print(f.read())
-        ...
-        a
-        ├── b
-        │   ├── d   # one comment about node 'd'
-        │   └── e
-        │       ├── g # another comment
-        │       └── h
-        └── c
-            └── f
-        >>> root = file_to_tree(
-        ...     "str.txt",
-        ...     tree_format="str",
-        ...     tree_format_kwargs=dict(tree_prefix_list=["├──", "└──"])
-        ... )
-        >>> root.show()
-        a
-        ├── b
-        │   ├── d
-        │   └── e
-        │       ├── g
-        │       └── h
-        └── c
-            └── f
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> from scoringtree import file_to_tree
+        >>> folder = Path(tempfile.mkdtemp())
 
-        >>> with open("newick.txt", "r") as f:
-        ...     print(f.read())
-        ...
-        (
-            (
-                d:40,  # one comment about node 'd'
-                e:35
-            )b:65,
-            c:60 # another comment
-        )a",
-        >>> root = file_to_tree("newick.txt", tree_format="newick")
+        **Newick format**
+
+        >>> _ = (folder / "newick.txt").write_text('''
+        ... (
+        ...     (
+        ...         d:40,  # one comment about node 'd'
+        ...         e:35
+        ...     )b:65,
+        ...     c:60 # another comment
+        ... )a
+        ... ''', encoding="utf-8")
+        >>> root = file_to_tree(folder / "newick.txt", tree_format="newick")
         >>> root.show()
         a
         ├── b -> 52% (weight=65)
@@ -1114,17 +1098,18 @@ def file_to_tree(
         │   └── e -> 47% (weight=35)
         └── c -> 48% (weight=60)
 
-        >>> with open("bash.txt", "r") as f:
-        ...     print(f.read())
-        ...
-        a/{
-            b/{
-                d,  # one comment about node 'd'
-                e
-            },
-            c # another comment
-        }",
-        >>> root = file_to_tree("bash.txt", tree_format="bash")
+        **Bash format**
+
+        >>> _ = (folder / "bash.txt").write_text('''
+        ... a/{
+        ...     b/{
+        ...         d,  # one comment about node 'd'
+        ...         e
+        ...     },
+        ...     c # another comment
+        ... }
+        ... ''', encoding="utf-8")
+        >>> root = file_to_tree(folder / "bash.txt", tree_format="bash")
         >>> root.show()
         a
         ├── b
@@ -1256,20 +1241,16 @@ def dir_to_tree(
     """Creates a tree structure from a directory structure.
 
     Examples:
+        >>> import tempfile
         >>> from pathlib import Path
-        >>> import scoringtree
         >>> from scoringtree import dir_to_tree
-        >>> scoringtree_dir = Path(scoringtree.__file__).parent
-        >>> root = dir_to_tree(scoringtree_dir)
+        >>> project = Path(tempfile.mkdtemp()) / "project"
+        >>> (project / "docs" / "api").mkdir(parents=True)
+        >>> root = dir_to_tree(str(project))
         >>> root.show()
-        scoringtree
-        ├── tree
-        │   └── __pycache__
-        ├── utils
-        │   └── __pycache__
-        ├── __pycache__
-        └── score
-            └── __pycache__
+        project
+        └── docs
+            └── api
 
     Args:
         root_path (str): The base directory to convert into a tree (intended to be the root).

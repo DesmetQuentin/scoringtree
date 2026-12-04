@@ -62,11 +62,15 @@ ignore = ["E501"]
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401"]
 "src/scoringtree/score/__init__.py" = ["E402", "F401"]
-"example/example.py" = ["E402"]
 
 [tool.mypy]
 files = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["test"]
-addopts = "--cov=scoringtree --cov-branch --cov-report=term-missing"
+testpaths = ["test", "src"]
+addopts = "--doctest-modules --strict-markers --cov=scoringtree --cov-branch --cov-report=term-missing"
+filterwarnings = [
+    "error",
+    # Raised inside bigtree 0.20.1 with recent polars versions
+    "ignore:`is_in` with a collection:DeprecationWarning",
+]

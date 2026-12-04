@@ -1020,3 +1020,12 @@ class TestDirToTree:
             ]
         )
         assert_tree_in_list(actual, expected_list)
+
+
+@pytest.mark.xfail(strict=True, reason="bug: the caller's dictionary is modified")
+def test_file_to_tree_does_not_mutate_tree_format_kwargs(tmp_path):
+    file = tmp_path / "tree.sh"
+    file.write_text("a/{b,c}", encoding="utf-8")
+    kwargs = {"node_type": construct.WeightedNode}
+    construct.file_to_tree(file, tree_format_kwargs=kwargs)
+    assert kwargs == {"node_type": construct.WeightedNode}

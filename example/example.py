@@ -1,4 +1,8 @@
 import logging
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
 
 import scoringtree as st
 
@@ -10,7 +14,7 @@ logging.basicConfig(
 
 
 """ 1. Constructs the aggregation tree """
-tree = st.file_to_tree("aggregation_tree.sh", node_type=st.WeightedNode)
+tree = st.file_to_tree(Path(__file__).parent / "aggregation_tree.sh")
 
 
 """ 1.bis Check """
@@ -22,18 +26,10 @@ print("")
 st.set_weight_by_name(tree, dict(CC=1, NSD=2))
 st.mul_weight_by_name(tree, dict(CC=22 * 43.2, NSD=10 * 43.2))
 st.set_weight_by_name(tree, dict(DJF=3, JJA=1))
-st.mul_children_weight(tree.children[1], dict(DJF=2, JJA=1))
+st.mul_children_weights(tree.children[1], dict(DJF=2, JJA=1))
 
 
-""" 2.bis Computes relative weights
-Relative weights will be computed anyways in the scoring procedure if they do
-not exist yet. However it is more efficient to do it explicitely here, as soon
-as one have set one's weights.
-"""
-tree.compute_rweights()
-
-
-""" 2.ter Check """
+""" 2.bis Check """
 tree.show()
 print(
     f"Under {tree.children[0].name}: ",
@@ -53,37 +49,34 @@ print("")
 
 """ 3. Loops over the leaves and:
   - Set leaf.data with your evaluation metrics' results in a pandas Series
-  - Set leaf.data_type with a metric str among those defined in metrics.yaml (add yours if needed)
+  - Set leaf.data_type with a metric str among those defined in config_metrics.yaml
+    (add yours if needed)
 """
+rng = np.random.default_rng(0)
+# Spread of the fake statistics, per season (or other) and per metric
+SPREAD = {"CC": (0.3, 0.5, 0.2), "NSD": (0.3, 0.5, 0.2), "MB": (15, 10, 3)}
+
+
+def fake_statistics(metric: str, sd: float, size: int = 30) -> pd.Series:
+    """Random values standing for evaluation results: replace with your own."""
+    noise = rng.normal(0, sd, size)
+    if metric == "CC":
+        return pd.Series(np.clip(1 - np.abs(noise), -1, 1))
+    if metric == "NSD":
+        return pd.Series(np.abs(1 + noise))
+    return pd.Series(noise)
+
+
 for leaf in tree.leaves:
-    if st.match_path(leaf, "*CC"):
-        # Replace with one's own calculations
-        if st.match_path(leaf, "*DJF*"):
-            sd = 0.3
-        elif st.match_path(leaf, "*JJA*"):
-            sd = 0.5
-        else:
-            sd = 0.2
-        leaf.data = st.random_statistics("CC", sd=sd)
-        leaf.data_type = "CC"
-    elif st.match_path(leaf, "*NSD"):
-        if st.match_path(leaf, "*DJF*"):
-            sd = 0.3
-        elif st.match_path(leaf, "*JJA*"):
-            sd = 0.5
-        else:
-            sd = 0.2
-        leaf.data = st.random_statistics("NSD", sd=sd)
-        leaf.data_type = "NSD"
-    elif st.match_path(leaf, "*MB"):
-        if st.match_path(leaf, "*DJF*"):
-            sd = 15
-        elif st.match_path(leaf, "*JJA*"):
-            sd = 10
-        else:
-            sd = 3
-        leaf.data = st.random_statistics("MB", sd=sd)
-        leaf.data_type = "MB"
+    djf, jja, other = SPREAD[leaf.name]
+    if st.match_path(leaf, "*DJF*"):
+        sd = djf
+    elif st.match_path(leaf, "*JJA*"):
+        sd = jja
+    else:
+        sd = other
+    leaf.data = fake_statistics(leaf.name, sd)
+    leaf.data_type = leaf.name
 
 
 """4. Configures and computes the scores"""
