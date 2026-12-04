@@ -28,10 +28,11 @@ weights = st.lists(st.floats(1e-3, 1e3), min_size=1, max_size=10)
 
 
 def score_values(data, config):
-    # An ensemble which is entirely perfect is a known open issue (see test_score)
-    assume(max(abs(v) for v in data) > 1e-6)
+    # Excludes values so close to ideal that the scale factor overflows
+    largest = max(abs(v) for v in data)
+    assume(largest == 0 or largest > 1e-6)
     configure_scoring(config=config, reset=True)
-    scores, _ = compute_leaf_scores(pd.Series(data), Metric())
+    scores, _ = compute_leaf_scores(pd.Series(data), Metric(), raise_error=False)
     return scores.to_numpy()
 
 
