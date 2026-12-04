@@ -6,7 +6,7 @@ from bigtree import find_full_path, postorder_iter
 from pandas import Series
 
 from ..tree.weightednode import WeightedNode
-from . import _config, configure
+from .config import _config, configure
 from .metric import Metric
 
 __all__ = [
@@ -62,29 +62,34 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
             - A convergence flag (0 if converged, 1 if not).
     """
     beta_bounds = _config.config["exp_beta_bounds"]
+    values = data.to_numpy(dtype=float)
     convergence_flag: int = 0
 
-    def exponential(x: float, beta: float) -> float:
-        return beta**x
-
-    for beta_inc in _config.config["exp_beta_increments"]:
-        beta_iter = np.arange(beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc)
-        score_mesh = np.vectorize(exponential)(data, np.array([[b] for b in beta_iter]))
+    for iteration, beta_inc in enumerate(_config.config["exp_beta_increments"]):
+        beta_iter = np.arange(
+            beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc, dtype=float
+        )
+        # One row of scores per candidate beta
+        score_mesh = beta_iter[:, np.newaxis] ** values[np.newaxis, :]
         metric_array = [_config._tuning_metric(scores) for scores in score_mesh]
         target = _config._metric_target(metric_array)
-        beta_opt_i = np.where(metric_array == target)[0]
-        beta_opt = float(beta_iter[beta_opt_i][0])
+        matches = np.flatnonzero(np.asarray(metric_array) == target)
+        if matches.size == 0:
+            raise ValueError(
+                "'exp_metric_target' must return one of the tuning metric values."
+            )
+        beta_opt_i = int(matches[0])  # first one in case of a tie
+        beta_opt = float(beta_iter[beta_opt_i])
 
-        if beta_opt_i >= len(beta_iter) - 1:
+        # An optimum on the edge of the search range is not a converged one. The
+        # lower edge only matters for the first pass, which spans the whole range.
+        if beta_opt_i == len(beta_iter) - 1 or (iteration == 0 and beta_opt_i == 0):
             convergence_flag = 1
             break
 
         beta_bounds = (beta_opt - beta_inc, beta_opt + beta_inc)
 
-    def exponential_opt(x: float) -> float:
-        return exponential(x, beta_opt)
-
-    return data.apply(exponential_opt), convergence_flag
+    return beta_opt**data, convergence_flag
 
 
 def _apply_cubic_scoring(data: Series) -> Tuple[Series, int]:
@@ -152,32 +157,28 @@ def compute_leaf_scores(
         ValueError: If the data is invalid for the metric.
     """
     if not _config.is_ready:
-        log.info("Auto-run 'scoringtree.configure_score()'...")
+        log.info("Auto-run 'scoringtree.configure_scoring()'...")
         configure()
 
     # 1. Data validity check
     if not (data_.apply(metric.valid_data)).all():
-        raise ValueError(f"Invalide data ({data_}) for metric '{metric.name}'")
+        raise ValueError(f"Invalid data ({data_}) for metric '{metric.name}'")
     if reference is not None and not (reference.apply(metric.valid_data)).all():
-        raise ValueError(f"Invalide reference ({reference}) for metric '{metric.name}'")
+        raise ValueError(f"Invalid reference ({reference}) for metric '{metric.name}'")
     data = data_.copy()
 
     # 2. Standardization: x -> X
-    """
-    - Function based on the metric
-    - X < 0
-    - X increases with performance
-    - 0 corresponds to the ideal value
-    """
+    # - Function based on the metric
+    # - X < 0
+    # - X increases with performance
+    # - 0 corresponds to the ideal value
     data = data.apply(metric.transform)
     if reference is not None:
         reference = reference.apply(metric.transform)
 
     # 3. Applies tolerance (delta) and scale factor (sigma)
-    """
-    - Tolerance shifts data rightward, towards 0 (ideal value)
-    - Scale factors centers the ensemble average around -1
-    """
+    # - Tolerance shifts data rightward, towards 0 (ideal value)
+    # - Scale factor centers the ensemble average around -1
     data = _apply_delta_sigma(data, reference)
 
     # 4. Applies the chosen scoring profile
@@ -194,7 +195,7 @@ def compute_leaf_scores(
 def _check_leaf_score_exit(flag: int, name: str) -> None:
     """Checks the exit flag from leaf score computation and raises an error if not converged.
 
-    This function is used to log an error and raise a RuntimeError if the
+    This function is used to raise a RuntimeError if the
     exponential scoring algorithm did not converge during leaf score
     computation.
 
@@ -206,13 +207,11 @@ def _check_leaf_score_exit(flag: int, name: str) -> None:
         RuntimeError: If the flag indicates non-convergence of exponential scoring.
     """
     if flag == 1:
-        log.error("Beta iterations did not converge")
-        log.error(f"when computing the scores for {name}.")
-        log.error(
-            "Possible causes can be a beta range too narrow (see 'exp_beta_bounds'),"
+        raise RuntimeError(
+            f"Beta iterations did not converge when computing the scores for {name}. "
+            "Possible causes: a beta range too narrow (see 'exp_beta_bounds') or a "
+            "tolerance delta too large (see 'tolerance_parameter')."
         )
-        log.error("or a tolerance delta too large (see 'tolerance_parameter').")
-        raise RuntimeError("Beta iterations did not converge. See 'logging' errors.")
 
 
 def compute_scores(root_: T, reference: Optional[T] = None) -> T:
@@ -237,7 +236,7 @@ def compute_scores(root_: T, reference: Optional[T] = None) -> T:
             or (with `reference`) if a leaf has no data in the reference.
     """
     if not _config.is_ready:
-        log.info("Auto-run 'scoringtree.configure_score()'...")
+        log.info("Auto-run 'scoringtree.configure_scoring()'...")
         configure()
 
     root = root_.copy()

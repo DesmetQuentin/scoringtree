@@ -1,6 +1,6 @@
 import copy
 import logging
-from typing import Any, Optional, TypeVar
+from typing import Any, Dict, Optional, TypeVar
 
 from bigtree import Node, preorder_iter
 
@@ -37,7 +37,7 @@ class WeightedNode(Node):
             **kwargs: Additional keyword arguments to pass to the parent Node class.
         """
         super().__init__(name=name, sep=sep, **kwargs)
-        if weight and weight <= 0:
+        if weight is not None and weight <= 0:
             raise ValueError(
                 f"Weights must be strictly positive. Provided {weight} for node {self.path_name}."
             )
@@ -74,14 +74,28 @@ class WeightedNode(Node):
         return self._weight
 
     @weight.setter
-    def weight(self, new_weight: float) -> None:
+    def weight(self, new_weight: Optional[float]) -> None:
         """Sets the weight of the node, ensuring it's positive and updating related properties."""
-        if new_weight <= 0:
+        if new_weight is not None and new_weight <= 0:
             raise ValueError(
                 f"Weights must be strictly positive. Provided {new_weight} for node {self.path_name}."
             )
         self._shut_down_siblings()
         self._weight = new_weight
+
+    def set_attrs(self, attrs: Dict[str, Any]) -> None:
+        """Sets node attributes, as bigtree's helpers do when they build trees.
+
+        bigtree writes straight into the instance dictionary, which would bypass
+        the 'weight' property (validation and relative weights).
+
+        Args:
+            attrs: A dictionary mapping attribute names to their values.
+        """
+        attrs = dict(attrs)
+        if "weight" in attrs:
+            self.weight = attrs.pop("weight")
+        super().set_attrs(attrs)
 
     @property
     def rweight(self) -> float:
@@ -119,11 +133,10 @@ class WeightedNode(Node):
 
             else:
                 if len(sibling_weights) != n_siblings:
-                    log.error(
-                        f"Provided both 'None' and numeral weights among the siblings of {self.path_name}."
+                    raise ValueError(
+                        "Incompatible weights: both 'None' and numbers among "
+                        f"{self.path_name} and its siblings."
                     )
-                    log.error("Cannot compute relative weights.")
-                    raise ValueError("Incompatible weights: 'None' and numbers.")
 
                 weight_total = sum(sibling_weights)
 
@@ -167,24 +180,33 @@ class WeightedNode(Node):
         """Aggregates data from child nodes based on their weights."""
         if len(self.children) == 0:
             log.warning(
-                f"{self.path_name} do not have childen. Can't aggregate nothing. Data let unchanged."
+                f"{self.path_name} does not have children. Can't aggregate nothing. "
+                "Data left unchanged."
             )
             return
 
-        base_data_type = self.children[0].data_type.split("(")[0].rstrip()
-        if all(
-            child.data_type.split("(")[0].rstrip() == base_data_type
+        missing = [child.name for child in self.children if child.data is None]
+        if missing:
+            raise ValueError(
+                f"Can't aggregate under {self.path_name}: no data for {missing}."
+            )
+
+        base_data_types = {
+            None if child.data_type is None else child.data_type.split("(")[0].rstrip()
             for child in self.children
-        ):
-            self.data_type = f"{base_data_type} aggregation"
+        }
+        if base_data_types == {None}:
+            self.data_type = None
+        elif len(base_data_types) == 1:
+            self.data_type = f"{base_data_types.pop()} aggregation"
         else:
             children_data_types = {
                 child.name: child.data_type for child in self.children
             }
             log.warning(
-                f"Aggregating data with different 'data_type' for {self.path_name}."
+                f"Aggregating data with different 'data_type' for {self.path_name}. "
+                f"Children data types: {children_data_types}"
             )
-            log.warning(f"Children data types: {children_data_types}")
             self.data_type = f"Aggregation from {tuple(children_data_types.values())}"
 
         self.data = sum(child.data * child.rweight for child in self.children)

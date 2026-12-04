@@ -67,14 +67,16 @@ class TestMetric:
         assert m.valid_data(0)
         assert m.valid_data(3)
 
-    @pytest.mark.xfail(strict=True, reason="bug: a bound equal to 0 is ignored")
     def test_valid_data_zero_lower_bound(self):
         m = metric.Metric(bounds=(0, None))
         assert m.valid_data(0)
         assert not m.valid_data(-5)
 
-    @pytest.mark.xfail(strict=True, reason="bug: a bound equal to 0 is ignored")
     def test_valid_data_zero_upper_bound(self):
         m = metric.Metric(bounds=(None, 0))
         assert m.valid_data(0)
         assert not m.valid_data(5)
+
+    def test_string_transform_can_use_numpy(self):
+        m = metric.Metric(transform="lambda x: -np.abs(x)")
+        assert m.transform(2.0) == -2.0

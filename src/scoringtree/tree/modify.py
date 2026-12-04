@@ -8,8 +8,6 @@ from .weightednode import WeightedNode
 __all__ = [
     "set_weight_by_name",
     "mul_weight_by_name",
-    "set_children_weight",
-    "mul_children_weight",
     "set_children_weights",
     "mul_children_weights",
 ]
@@ -46,8 +44,9 @@ def mul_weight_by_name(tree: T, dict_weights: Dict[str, float]) -> None:
                 log.warning(
                     f"Weight of {node.path_name} is None. Set instead of multiply..."
                 )
-                node.weight = 1
-            node.weight *= weight
+                node.weight = weight
+            else:
+                node.weight = node.weight * weight
 
 
 def set_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
@@ -61,12 +60,6 @@ def set_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
         if child.weight is not None:
             log.warning(f"Weight of {child.path_name} is not None. Replace...")
         child.weight = dict_weights[child.name]
-
-
-def set_children_weight(node: T, dict_weights: Dict[str, float]) -> None:
-    log.warning("'set_children_weight' will be deprecated in a future version.")
-    log.warning("Use 'set_children_weights' instead.")
-    set_children_weights(node, dict_weights)
 
 
 def mul_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
@@ -83,9 +76,3 @@ def mul_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
             )
             child.weight = 1
         child.weight *= dict_weights[child.name]
-
-
-def mul_children_weight(node: T, dict_weights: Dict[str, float]) -> None:
-    log.warning("'mul_children_weight' will be deprecated in a future version.")
-    log.warning("Use 'mul_children_weights' instead.")
-    mul_children_weights(node, dict_weights)

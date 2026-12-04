@@ -1,9 +1,8 @@
-import logging
 from typing import Any, Callable, Optional, Tuple
 
-__all__ = ["Metric"]
+import numpy as np
 
-log = logging.getLogger(__name__)
+__all__ = ["Metric"]
 
 
 class Metric:
@@ -44,18 +43,14 @@ class Metric:
         self.transform: Callable[[float], float]
         # Determines if transform is a string or a callable
         if isinstance(transform, str):
-            import numpy as np  # noqa: F401
-
-            # Evaluates the string safely to get the callable
+            # Warning: 'eval' runs arbitrary code. Only load trusted configurations.
             try:
-                self.transform = eval(transform)
+                self.transform = eval(transform, {"np": np})
             except (NameError, SyntaxError) as e:
-                log.error(
-                    f"Error evaluating transform '{transform}' for metric '{self.name}': {e}."
-                )
                 raise ValueError(
-                    f"Provided 'transform' ({transform}) for metric '{self.name}' has incorrect syntax."
-                )
+                    f"Provided 'transform' ({transform}) for metric '{self.name}' "
+                    f"has incorrect syntax: {e}."
+                ) from e
         elif callable(transform):
             # If it's already a callable, stores it directly
             self.transform = transform
@@ -75,8 +70,8 @@ class Metric:
                   False otherwise.
         """
         result = True
-        if self.bounds[0]:
+        if self.bounds[0] is not None:
             result &= data >= self.bounds[0]
-        if self.bounds[1]:
+        if self.bounds[1] is not None:
             result &= data <= self.bounds[1]
         return result

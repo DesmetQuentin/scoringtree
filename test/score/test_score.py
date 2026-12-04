@@ -103,7 +103,6 @@ class TestComputeLeafScores:
         scores_sub, _ = score.compute_leaf_scores(subset, metric, reference=data)
         pd.testing.assert_series_equal(scores.iloc[[2, 5]], scores_sub)
 
-    @pytest.mark.xfail(strict=True, reason="bug: tied optima crash the beta search")
     def test_exponential_tied_optima_flags_non_convergence(self):
         configure_scoring(config=dict(profile="exponential"), reset=True)
         _, flag = score.compute_leaf_scores(pd.Series([-1.0, -1.0]), Metric())
@@ -113,6 +112,14 @@ class TestComputeLeafScores:
     def test_perfect_ensemble_gets_perfect_score(self):
         scores, _ = score.compute_leaf_scores(pd.Series([0.0, 0.0]), Metric())
         assert (scores == 1).all()
+
+    def test_metric_target_outside_tuning_values_raises_ValueError(self):
+        configure_scoring(
+            config=dict(profile="exponential", exp_metric_target=lambda m: -1),
+            reset=True,
+        )
+        with pytest.raises(ValueError):
+            score.compute_leaf_scores(pd.Series([-1.0, -2.0]), Metric())
 
     def test_invalid_reference_raises_ValueError(self):
         metric = Metric(bounds=(1, 2))
@@ -172,7 +179,7 @@ class TestComputeScores:
             child.data = pd.Series(rng.uniform(-1, 1, size=10))
             child.data_type = "CC"
         subset = bash_to_tree("a/{b,c}")
-        for child, ens_child in zip(subset.children, ensemble.children):
+        for child, ens_child in zip(subset.children, ensemble.children, strict=True):
             child.data = ens_child.data.iloc[[2, 5]]
             child.data_type = "CC"
         scores = score.compute_scores(ensemble)

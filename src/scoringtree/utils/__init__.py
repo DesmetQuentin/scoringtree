@@ -1,4 +1,4 @@
-from bigtree.utils.iterators import (
+from bigtree import (
     dag_iterator,
     inorder_iter,
     levelorder_iter,

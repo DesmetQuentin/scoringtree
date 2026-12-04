@@ -1,17 +1,12 @@
-import logging
-from typing import Any, Callable, Dict, Sequence, TypeVar
+from typing import Any, Callable, Dict, Optional, Sequence
 
 import numpy as np
 import yaml
 
 from .metric import Metric
 
-log = logging.getLogger(__name__)
 
-T = TypeVar("T")
-
-
-def _check_config_validity(config: Dict[str, Any] = {}) -> None:
+def _check_config_validity(config: Dict[str, Any]) -> None:
     """Validates the configuration parameters for scoring.
 
     This function performs comprehensive checks on a dictionary of
@@ -19,7 +14,7 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
     calculations.
 
     Args:
-        config (Dict[str, Any], optional): A dictionary containing the configuration parameters. Defaults to an empty dictionary.
+        config (Dict[str, Any]): A dictionary containing the configuration parameters.
 
     Raises:
         ValueError: If any of the following conditions are met:
@@ -80,10 +75,9 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
                 try:
                     eval(value)
                 except (NameError, SyntaxError) as e:
-                    log.error(f"Error evaluating '{value}' for '{key}': {e}.")
                     raise ValueError(
-                        f"Provided '{key}' ({value}) has incorrect syntax."
-                    )
+                        f"Provided '{key}' ({value}) has incorrect syntax: {e}."
+                    ) from e
             elif not callable(value):
                 raise TypeError(
                     f"Invalid type for provided '{key}' ({value}) (must be a lambda string or a callable function)."
@@ -93,7 +87,7 @@ def _check_config_validity(config: Dict[str, Any] = {}) -> None:
 class _ScoreConfig:
     """Manages configuration and metrics for scoring."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initializes a ScoreConfig object.
 
         Class attributes:
@@ -139,8 +133,8 @@ class _ScoreConfig:
 
         self._is_ready: bool = False
 
-    def reset(self):
-        self.__init__()
+    def reset(self) -> None:
+        self.__init__()  # type: ignore[misc]
 
     @property
     def is_ready(self) -> bool:
@@ -161,21 +155,17 @@ class _ScoreConfig:
         if self.config["exp_beta_increments"][0] > (
             self.config["exp_beta_bounds"][1] - self.config["exp_beta_bounds"][0]
         ):
-            log.error(
-                f"Provided 'exp_beta_increments' ({self.config['exp_beta_increments']})"
-            )
-            log.error(
-                f"and 'exp_beta_bounds' ({self.config['exp_beta_bounds']}) are incompatible"
-            )
-            log.error("(first increment must be smaller than the range)")
             raise ValueError(
-                "Incompatible 'exp_beta_increments' and 'exp_beta_bounds'. See 'logging' errors."
+                "Incompatible 'exp_beta_increments' "
+                f"({self.config['exp_beta_increments']}) and 'exp_beta_bounds' "
+                f"({self.config['exp_beta_bounds']}): the first increment must be "
+                "smaller than the range."
             )
 
     def update_from_dict(
         self,
-        config: Dict[str, Any] = {},
-        metrics: Dict[str, Any] = {},
+        config: Optional[Dict[str, Any]] = None,
+        metrics: Optional[Dict[str, Any]] = None,
         check_compatibility: bool = True,
     ) -> None:
         """Updates the configuration and metrics from a dictionary.
@@ -185,13 +175,15 @@ class _ScoreConfig:
             metrics (Dict[str, Any]): Metric definitions to update.
             check_compatibility (bool): Whether to check compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
         """
+        config = config or {}
+        metrics = metrics or {}
         _check_config_validity(config)
         self.config.update(config)
 
         if check_compatibility:
             self._check_compatibility()
 
-        if metrics != {} and not isinstance(list(metrics.values())[0], Metric):
+        if metrics and not isinstance(list(metrics.values())[0], Metric):
             self.metrics.update(
                 {
                     name: (
@@ -297,3 +289,40 @@ class _ScoreConfig:
             self._configure_cubic_scoring()
         elif self.config["profile"] == "linear":
             self._configure_linear_scoring()
+
+
+_config = _ScoreConfig()
+
+
+def configure(
+    yaml_file: Optional[str] = None,
+    config: Optional[Dict[str, Any]] = None,
+    metrics: Optional[Dict[str, Metric]] = None,
+    reset: bool = False,
+) -> None:
+    """Configures the scoring system.
+
+    This function sets up the scoring configuration by loading parameters from
+    a YAML file (if provided), updating the configuration with additional
+    parameters, and then configuring the appropriate scoring profiles.
+
+    Args:
+        yaml_file (str, optional): Path to a YAML file containing configuration parameters.
+        config (Dict[str, Any], optional): Additional configuration parameters to override the YAML settings.
+        metrics (Dict[str, Metric], optional): Custom metrics to be added or updated.
+        reset(bool, optional): Boolean for cancelling previous configurations and start over from the defaults.
+            Defaults to False.
+
+    Raises:
+        ValueError: If there are issues with the configuration parameters or compatibility between them.
+    """
+    if reset:
+        _config.reset()
+    # Overrides with parameters provided in 'yaml_file'
+    if yaml_file is not None:
+        _config.update_from_yaml(yaml_file, check_compatibility=False)
+    # Overrides with parameters provided in argument + Checks compatibility
+    _config.update_from_dict(config=config, metrics=metrics)
+    # Runs configuration-dependent initializations
+    _config.configure_scoring_profiles()
+    _config.set_ready()
