@@ -6,7 +6,7 @@ from bigtree import find_full_path, postorder_iter
 from pandas import Series
 
 from ..tree.weightednode import WeightedNode
-from .config import _config, configure
+from .config import ScoringConfig, _config
 from .metric import Metric
 
 __all__ = [
@@ -19,7 +19,9 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=WeightedNode)
 
 
-def _apply_delta_sigma(data: Series, scale_ensemble: Optional[Series] = None) -> Series:
+def _apply_delta_sigma(
+    data: Series, config: ScoringConfig, scale_ensemble: Optional[Series] = None
+) -> Series:
     """Apply tolerance and scale factor to the input data.
 
     This function transforms the input data by adding a tolerance delta
@@ -31,6 +33,7 @@ def _apply_delta_sigma(data: Series, scale_ensemble: Optional[Series] = None) ->
 
     Args:
         data: The input pandas Series to be transformed.
+        config: The scoring configuration.
         scale_ensemble: Optional standardized pandas Series from which delta and
             sigma are computed instead of `data` (the ensemble average of
             `scale_ensemble`, not of `data`, is then centered around -1).
@@ -40,7 +43,7 @@ def _apply_delta_sigma(data: Series, scale_ensemble: Optional[Series] = None) ->
     """
     if scale_ensemble is None:
         scale_ensemble = data
-    delta = _config.config["tolerance_parameter"] * abs(max(scale_ensemble))
+    delta = config.config["tolerance_parameter"] * abs(max(scale_ensemble))
     sigma = 1 / abs((scale_ensemble + delta).mean())
     return sigma * (data + delta)
 
@@ -51,7 +54,9 @@ def _is_perfect(data: Series) -> bool:
     return not values.empty and bool((values == 0).all())
 
 
-def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
+def _apply_exponential_scoring(
+    data: Series, config: ScoringConfig
+) -> Tuple[Series, int]:
     """Applies exponential scoring to the input data and returns the scored data and convergence flag.
 
     This function iteratively searches for the optimal beta value for which
@@ -60,6 +65,7 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
 
     Args:
         data: The input pandas Series to be scored.
+        config: The scoring configuration.
 
     Returns:
         A tuple containing:
@@ -67,18 +73,18 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
                 after applying exponential scoring.
             - A convergence flag (0 if converged, 1 if not).
     """
-    beta_bounds = _config.config["exp_beta_bounds"]
+    beta_bounds = config.config["exp_beta_bounds"]
     values = data.to_numpy(dtype=float)
     convergence_flag: int = 0
 
-    for iteration, beta_inc in enumerate(_config.config["exp_beta_increments"]):
+    for iteration, beta_inc in enumerate(config.config["exp_beta_increments"]):
         beta_iter = np.arange(
             beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc, dtype=float
         )
         # One row of scores per candidate beta
         score_mesh = beta_iter[:, np.newaxis] ** values[np.newaxis, :]
-        metric_array = [_config._tuning_metric(scores) for scores in score_mesh]
-        target = _config._metric_target(metric_array)
+        metric_array = [config._tuning_metric(scores) for scores in score_mesh]
+        target = config._metric_target(metric_array)
         matches = np.flatnonzero(np.asarray(metric_array) == target)
         if matches.size == 0:
             raise ValueError(
@@ -98,38 +104,40 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
     return beta_opt**data, convergence_flag
 
 
-def _apply_cubic_scoring(data: Series) -> Tuple[Series, int]:
+def _apply_cubic_scoring(data: Series, config: ScoringConfig) -> Tuple[Series, int]:
     """Applies cubic scoring to the input data.
 
     This function uses the pre-configured cubic scoring function
-    (_config._cubic_scoring) to transform the data.
+    (config._cubic_scoring) to transform the data.
 
     Args:
         data: The input pandas Series to be scored.
+        config: The scoring configuration.
 
     Returns:
         A tuple containing:
             - The transformed pandas Series after applying cubic scoring.
             - A convergence flag (always 0 for cubic scoring).
     """
-    return data.apply(_config._cubic_scoring), 0
+    return data.apply(config._cubic_scoring), 0
 
 
-def _apply_linear_scoring(data: Series) -> Tuple[Series, int]:
+def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Tuple[Series, int]:
     """Applies linear scoring to the input data.
 
     This function uses the pre-configured linear scoring function
-    (_config._linear_scoring) to transform the data.
+    (config._linear_scoring) to transform the data.
 
     Args:
         data: The input pandas Series to be scored.
+        config: The scoring configuration.
 
     Returns:
         A tuple containing:
             - The transformed pandas Series after applying linear scoring.
             - A convergence flag (always 0 for linear scoring).
     """
-    return data.apply(_config._linear_scoring), 0
+    return data.apply(config._linear_scoring), 0
 
 
 def compute_leaf_scores(
@@ -137,6 +145,7 @@ def compute_leaf_scores(
     metric: Metric,
     scale_ensemble: Optional[Series] = None,
     raise_error: bool = True,
+    config: Optional[ScoringConfig] = None,
 ) -> Tuple[Series, int]:
     """Computes scores for leaf nodes based on the provided data and metric.
 
@@ -160,6 +169,8 @@ def compute_leaf_scores(
             values ideal), which is pointless to rank. If True (default), raise a
             ValueError; if False, give a score of 1 to every value. Imperfect
             data on a perfect scaling ensemble is refused in any case.
+        config (ScoringConfig, optional): The configuration to use. Defaults to
+            the one modified by 'configure_scoring'.
 
     Returns:
         Tuple[Series, int]: A tuple containing:
@@ -171,9 +182,7 @@ def compute_leaf_scores(
             perfect (unless `raise_error` is False), or if the scaling ensemble is
             perfect while the data is not.
     """
-    if not _config.is_ready:
-        log.info("Auto-run 'scoringtree.configure_scoring()'...")
-        configure()
+    config = _config if config is None else config
 
     # 1. Data validity check
     if not (data_.apply(metric.valid_data)).all():
@@ -217,15 +226,15 @@ def compute_leaf_scores(
     # 3. Applies tolerance (delta) and scale factor (sigma)
     # - Tolerance shifts data rightward, towards 0 (ideal value)
     # - Scale factor centers the ensemble average around -1
-    data = _apply_delta_sigma(data, scale_ensemble)
+    data = _apply_delta_sigma(data, config, scale_ensemble)
 
     # 4. Applies the chosen scoring profile
-    if _config.config["profile"] == "exponential":
-        data, exit_flag = _apply_exponential_scoring(data)
-    elif _config.config["profile"] == "cubic":
-        data, exit_flag = _apply_cubic_scoring(data)
+    if config.config["profile"] == "exponential":
+        data, exit_flag = _apply_exponential_scoring(data, config)
+    elif config.config["profile"] == "cubic":
+        data, exit_flag = _apply_cubic_scoring(data, config)
     else:  # 'linear'
-        data, exit_flag = _apply_linear_scoring(data)
+        data, exit_flag = _apply_linear_scoring(data, config)
 
     return data, exit_flag
 
@@ -253,7 +262,10 @@ def _check_leaf_score_exit(flag: int, name: str) -> None:
 
 
 def compute_scores(
-    root_: T, scale_ensemble: Optional[T] = None, raise_error: bool = True
+    root_: T,
+    scale_ensemble: Optional[T] = None,
+    raise_error: bool = True,
+    config: Optional[ScoringConfig] = None,
 ) -> T:
     """Computes scores for all nodes in a tree, starting from the leaves.
 
@@ -269,6 +281,8 @@ def compute_scores(
             `compute_leaf_scores`).
         raise_error (bool, optional): Whether to refuse leaves holding a perfect
             ensemble (default) or to score them 1 (see `compute_leaf_scores`).
+        config (ScoringConfig, optional): The configuration to use. Defaults to
+            the one modified by 'configure_scoring'.
 
     Returns:
         T: The root node of the tree with updated scores.
@@ -278,9 +292,7 @@ def compute_scores(
             if (with `scale_ensemble`) a leaf has no data in it, or if a
             leaf cannot be scored (see `compute_leaf_scores`).
     """
-    if not _config.is_ready:
-        log.info("Auto-run 'scoringtree.configure_scoring()'...")
-        configure()
+    config = _config if config is None else config
 
     root = root_.copy()
     root.empty_data()
@@ -305,10 +317,15 @@ def compute_scores(
                         "Can't compute leaf scores."
                     )
                 scale_data = scale_node.data
-            metric = _config.metrics[node_.data_type]
+            if node_.data_type not in config.metrics:
+                raise ValueError(
+                    f"Unknown data type for {node_.path_name}: no metric named "
+                    f"'{node_.data_type}' (available: {sorted(config.metrics)})."
+                )
+            metric = config.metrics[node_.data_type]
             try:
                 node.data, exit_flag = compute_leaf_scores(
-                    node_.data, metric, scale_data, raise_error
+                    node_.data, metric, scale_data, raise_error, config
                 )
             except ValueError as e:
                 raise ValueError(

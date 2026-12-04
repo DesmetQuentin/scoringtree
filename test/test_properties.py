@@ -5,7 +5,7 @@ import pandas as pd
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from scoringtree import Metric, WeightedNode, compute_leaf_scores, configure_scoring
+from scoringtree import Metric, ScoringConfig, WeightedNode, compute_leaf_scores
 
 TOL = 1e-9
 
@@ -31,8 +31,12 @@ def score_values(data, config):
     # Excludes values so close to ideal that the scale factor overflows
     largest = max(abs(v) for v in data)
     assume(largest == 0 or largest > 1e-6)
-    configure_scoring(config=config, reset=True)
-    scores, _ = compute_leaf_scores(pd.Series(data), Metric(), raise_error=False)
+    scores, _ = compute_leaf_scores(
+        pd.Series(data),
+        Metric(),
+        raise_error=False,
+        config=ScoringConfig(config=config),
+    )
     return scores.to_numpy()
 
 
