@@ -8,99 +8,99 @@ def assert_tree_structure_basenode_root(root):
     # Test ancestors
     expected = 0
     actual = len(list(root.ancestors))
-    assert (
-        actual == expected
-    ), f"Node {root} should have {expected} ancestors, but it has {actual} ancestors"
+    assert actual == expected, (
+        f"Node {root} should have {expected} ancestors, but it has {actual} ancestors"
+    )
 
     # Test descendants
     expected = 7
     actual = len(list(root.descendants))
-    assert (
-        actual == expected
-    ), f"Node {root} should have {expected} descendants, but it has {actual} descendants"
+    assert actual == expected, (
+        f"Node {root} should have {expected} descendants, but it has {actual} descendants"
+    )
 
     # Test leaves
     expected = 4
     actual = len(list(root.leaves))
-    assert (
-        actual == expected
-    ), f"Node {root} should have {expected} leaves, but it has {actual} leaves"
+    assert actual == expected, (
+        f"Node {root} should have {expected} leaves, but it has {actual} leaves"
+    )
 
     # Test siblings
     expected = ()
     actual = root.siblings
-    assert (
-        actual == expected
-    ), f"Node {root} should have {expected} siblings, but it has {actual} siblings"
+    assert actual == expected, (
+        f"Node {root} should have {expected} siblings, but it has {actual} siblings"
+    )
 
     # Test left_sibling
     expected = None
     actual = root.left_sibling
-    assert (
-        actual == expected
-    ), f"Node {root} should have {expected} left sibling, but it has {actual} left sibling"
+    assert actual == expected, (
+        f"Node {root} should have {expected} left sibling, but it has {actual} left sibling"
+    )
 
     # Test right_sibling
     expected = None
     actual = root.right_sibling
-    assert (
-        actual == expected
-    ), f"Node {root} should have {expected} right sibling, but it has {actual} right sibling"
+    assert actual == expected, (
+        f"Node {root} should have {expected} right sibling, but it has {actual} right sibling"
+    )
 
     # Test node_path
     expected = 1
     actual = len(list(root.node_path))
-    assert (
-        actual == expected
-    ), f"Node {root} should have {expected} nodes in node path, but it has {actual} nodes"
+    assert actual == expected, (
+        f"Node {root} should have {expected} nodes in node path, but it has {actual} nodes"
+    )
 
     # Test is_root
     expected = True
     actual = root.is_root
-    assert (
-        actual == expected
-    ), f"Node {root} is_root should be {expected}, but it is {actual}"
+    assert actual == expected, (
+        f"Node {root} is_root should be {expected}, but it is {actual}"
+    )
 
     # Test is_leaf
     expected = False
     actual = root.is_leaf
-    assert (
-        actual == expected
-    ), f"Node {root} is_leaf should be {expected}, but it is {actual}"
+    assert actual == expected, (
+        f"Node {root} is_leaf should be {expected}, but it is {actual}"
+    )
 
     # Test root
     expected = root
     actual = root.root
-    assert (
-        actual == expected
-    ), f"Node {root} root should be {expected}, but it is {actual}"
+    assert actual == expected, (
+        f"Node {root} root should be {expected}, but it is {actual}"
+    )
 
     # Test depth
     expected = 1
     actual = root.depth
-    assert (
-        actual == expected
-    ), f"Node {root} should be nested to {expected} levels, but it has {actual} levels"
+    assert actual == expected, (
+        f"Node {root} should be nested to {expected} levels, but it has {actual} levels"
+    )
 
     # Test max_depth
     expected = 4
     actual = root.max_depth
-    assert (
-        actual == expected
-    ), f"Node {root} max_depth should be {expected}, but it is {actual}"
+    assert actual == expected, (
+        f"Node {root} max_depth should be {expected}, but it is {actual}"
+    )
 
     # Test get_attr()
     expected = "a"
     actual = root.get_attr("name")
-    assert (
-        actual == expected
-    ), f"Node attribute should be {expected}, but it is {actual}"
+    assert actual == expected, (
+        f"Node attribute should be {expected}, but it is {actual}"
+    )
 
     expected = None
     actual = root.get_attr("something")
-    assert (
-        actual == expected
-    ), f"Node attribute should be {expected}, but it is {actual}"
+    assert actual == expected, (
+        f"Node attribute should be {expected}, but it is {actual}"
+    )
 
 
 def assert_tree_structure_weightednode_root_attr(  # from bigtree's 'assert_tree_structure_basenode_root_attr'
@@ -123,17 +123,17 @@ def assert_tree_structure_weightednode_root_attr(  # from bigtree's 'assert_tree
         ("data_type", None),
     }  # <- modified here
     actual = set(root.describe(exclude_prefix="_"))
-    assert (
-        actual == expected
-    ), f"Node description should be {expected}, but it is {actual}"
+    assert actual == expected, (
+        f"Node description should be {expected}, but it is {actual}"
+    )
 
     # Test age attribute
     expected_attrs = [a, b, d, e, g, h, c, f]
     for node, expected in zip(preorder_iter(root), expected_attrs):
         actual = node.get_attr("name"), node.get_attr("age")
-        assert (
-            actual == expected
-        ), f"Node name and age should be {expected}, but it is {actual}"
+        assert actual == expected, (
+            f"Node name and age should be {expected}, but it is {actual}"
+        )
 
 
 def assert_tree_structure_node_root(
@@ -156,9 +156,9 @@ def assert_tree_structure_node_root(
 
 def assert_tree_structure_phylogenetic(root):
     assert root.max_depth == 4, f"Expected max_depth 4, received {root.max_depth}"
-    assert (
-        len(list(root.descendants)) == 11
-    ), f"Expected 11 descendants, received {len(root.descendants)}"
+    assert len(list(root.descendants)) == 11, (
+        f"Expected 11 descendants, received {len(root.descendants)}"
+    )
     assert root.node_name == "node3"
     assert [_node.node_name for _node in root.children] == ["node1", "node2"]
     assert [_node.node_name for _node in root["node1"].children] == [
@@ -237,6 +237,6 @@ def assert_tree_structure_phylogenetic_attr(root, attrs=["B", "D", "E", "S", "le
     if "length" in attrs:
         expected = [None, 0.1, 0.05, 0.1, 0.11, 0.1, 0.12, 0.1, 0.09, 0.13, 0.12, 0.11]
         actual = [_node.get_attr("length") for _node in preorder_iter(root)]
-        assert (
-            expected == actual
-        ), f"Expected length to be {expected}, received {actual}"
+        assert expected == actual, (
+            f"Expected length to be {expected}, received {actual}"
+        )

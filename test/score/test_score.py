@@ -87,7 +87,6 @@ class TestComputeLeafScores:
         assert scores.between(0, 1).all()
         assert flag == 1
 
-
     def test_reference_equal_to_data_changes_nothing(self):
         metric = Metric()
         data = pd.Series(np.random.rand(10))

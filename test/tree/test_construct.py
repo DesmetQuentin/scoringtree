@@ -520,8 +520,11 @@ class TestNewickToTree:
     def test_newick_to_tree_empty_error(self):
         with pytest.raises(ValueError) as exc_info:
             construct.newick_to_tree("")
-        assert str(exc_info.value) == (
-            "Tree string does not contain any data, check `tree_string`"  # <- bigtree's 'Constants.ERROR_NODE_STRING_EMPTY'
+        assert (
+            str(exc_info.value)
+            == (
+                "Tree string does not contain any data, check `tree_string`"  # <- bigtree's 'Constants.ERROR_NODE_STRING_EMPTY'
+            )
         )
 
     def test_newick_to_tree_bracket_error(self):

@@ -68,7 +68,6 @@ def _apply_exponential_scoring(data: Series) -> Tuple[Series, int]:
         return beta**x
 
     for beta_inc in _config.config["exp_beta_increments"]:
-
         beta_iter = np.arange(beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc)
         score_mesh = np.vectorize(exponential)(data, np.array([[b] for b in beta_iter]))
         metric_array = [_config._tuning_metric(scores) for scores in score_mesh]
@@ -160,9 +159,7 @@ def compute_leaf_scores(
     if not (data_.apply(metric.valid_data)).all():
         raise ValueError(f"Invalide data ({data_}) for metric '{metric.name}'")
     if reference is not None and not (reference.apply(metric.valid_data)).all():
-        raise ValueError(
-            f"Invalide reference ({reference}) for metric '{metric.name}'"
-        )
+        raise ValueError(f"Invalide reference ({reference}) for metric '{metric.name}'")
     data = data_.copy()
 
     # 2. Standardization: x -> X
@@ -247,7 +244,6 @@ def compute_scores(root_: T, reference: Optional[T] = None) -> T:
     root.empty_data()
 
     for node in postorder_iter(root):
-
         if node.is_leaf:
             node_ = find_full_path(root_, node.path_name)
             if node_.data is None:
