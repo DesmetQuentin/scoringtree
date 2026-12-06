@@ -280,6 +280,21 @@ class TestComputeScores:
         scores_sub = score.compute_scores(subset, scale_ensemble=ensemble)
         pd.testing.assert_series_equal(scores.data.iloc[[2, 5]], scores_sub.data)
 
+    def test_scores_of_a_subtree_are_detached_from_the_tree(self, rng):
+        root = bash_to_tree("a/{b/{d,e},c/{d,e}}")
+        for leaf in root.leaves:
+            leaf.data = pd.Series(rng.uniform(-1, 1, size=5))
+            leaf.data_type = "MB"
+        scored = score.compute_scores(root.children[0])
+        assert scored.name == "b"
+        assert scored.parent is None
+        assert scored.root is scored
+        assert [leaf.name for leaf in scored.leaves] == ["d", "e"]
+        assert scored.data.between(0, 1).all()
+        # The tree which was given is left untouched
+        assert root.children[0].parent is root
+        assert root.data is None
+
     def test_missing_scale_ensemble_data_raises_ValueError(self, rng):
         configure_scoring(config=dict(profile="cubic"), reset=True)
         root = bash_to_tree("a/{b,c}")
