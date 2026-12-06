@@ -22,6 +22,15 @@ class TestFormatWeight:
         expected = "0.03"
         assert actual == expected
 
+    def test_nonzero_weight_is_never_shown_as_zero(self):
+        assert _format_weight(0.001) == "0.001"
+        assert _format_weight(0.00123) == "0.0012"
+        assert _format_weight(1e-7) == "1e-07"
+
+    def test_zero(self):
+        assert _format_weight(0) == "0"
+        assert _format_weight(0.0) == "0"
+
     def test_float_with_small_increment(self):
         actual = _format_weight(0.1000002)
         expected = "0.1"
