@@ -1,4 +1,4 @@
-from fnmatch import fnmatch
+from fnmatch import fnmatchcase
 from typing import Callable, Optional, Tuple, TypeVar
 
 from bigtree import Node
@@ -32,12 +32,12 @@ def match_path(node: T, match_pattern: str) -> bool:
 
     Args:
         node (T): The node to check.
-        match_pattern (str): The pattern to match (supports shell-style wildcards).
+        match_pattern (str): The pattern to match (supports shell-style wildcards). The match is case-sensitive on every platform.
 
     Returns:
         bool: True if the node's path name matches the pattern, False otherwise.
     """
-    return fnmatch(node.path_name, match_pattern)
+    return fnmatchcase(node.path_name, match_pattern)
 
 
 def find_leaves_match_path(tree: T, match_pattern: str) -> Tuple[T, ...]:
