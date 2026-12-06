@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from scoringtree import (
@@ -146,6 +147,32 @@ class TestWeightedNode:
             == f"Aggregation from {tuple([child.data_type for child in root.children])}"
         )
         assert root.data == 0.5
+
+    def test_aggregate_children_data_with_different_indexes_raises_ValueError(self):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = pd.Series([1.0, 2.0, 3.0])
+        root.children[1].data = pd.Series([1.0, 2.0])
+        with pytest.raises(ValueError, match="same index"):
+            root.aggregate_children_data()
+        assert root.data is None
+
+    def test_aggregate_children_data_aligns_the_same_labels_in_any_order(self):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = pd.Series([1.0, 2.0], index=["x", "y"])
+        root.children[1].data = pd.Series([4.0, 2.0], index=["y", "x"])
+        root.aggregate_children_data()
+        pd.testing.assert_series_equal(
+            root.data.sort_index(), pd.Series([1.5, 3.0], index=["x", "y"])
+        )
+
+    def test_aggregate_children_data_mixing_series_and_scalars_raises_ValueError(
+        self,
+    ):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = pd.Series([1.0, 2.0])
+        root.children[1].data = 1.0
+        with pytest.raises(ValueError, match="same index"):
+            root.aggregate_children_data()
 
     def test_update_parent(self):
         root_source = bash_to_tree("d/{e,f}")
