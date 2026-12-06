@@ -1,9 +1,16 @@
 import pickle
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from scoringtree import ConvergenceError, Metric, bash_to_tree, configure_scoring
+from scoringtree import (
+    ConvergenceError,
+    Metric,
+    ScoringConfig,
+    bash_to_tree,
+    configure_scoring,
+)
 from scoringtree.score import score
 
 
@@ -13,6 +20,47 @@ class TestComputeLeafScores:
         data = pd.Series([1, 2, 3])
         with pytest.raises(ValueError):
             score.compute_leaf_scores(data, metric)
+
+    @pytest.mark.parametrize("profile", ["linear", "cubic", "exponential"])
+    @pytest.mark.parametrize(
+        "values", [[1, 2, 3, np.nan], [np.nan, 1, 2, 3], [1, 2, np.inf], [-np.inf, 1]]
+    )
+    def test_non_finite_data_raises_ValueError(self, profile, values):
+        config = ScoringConfig(config=dict(profile=profile))
+        with pytest.raises(ValueError, match="Non-finite data"):
+            score.compute_leaf_scores(
+                pd.Series(values), Metric(name="MB"), config=config
+            )
+
+    def test_non_finite_data_raises_ValueError_with_bounds_too(self):
+        metric = Metric(name="NSD", bounds=(0, None), transform=lambda x: -abs(x - 1))
+        with pytest.raises(ValueError, match="Non-finite data"):
+            score.compute_leaf_scores(pd.Series([0.5, np.nan]), metric)
+
+    def test_non_finite_scale_ensemble_raises_ValueError(self):
+        with pytest.raises(ValueError, match="Non-finite scale_ensemble"):
+            score.compute_leaf_scores(
+                pd.Series([1.0, 2.0]),
+                Metric(name="MB"),
+                scale_ensemble=pd.Series([1.0, np.nan]),
+            )
+
+    def test_empty_data_raises_ValueError(self):
+        with pytest.raises(ValueError, match="Empty data"):
+            score.compute_leaf_scores(pd.Series([], dtype=float), Metric(name="MB"))
+
+    def test_empty_scale_ensemble_raises_ValueError(self):
+        with pytest.raises(ValueError, match="Empty scale_ensemble"):
+            score.compute_leaf_scores(
+                pd.Series([1.0]),
+                Metric(name="MB"),
+                scale_ensemble=pd.Series([], dtype=float),
+            )
+
+    def test_transform_returning_infinity_raises_ValueError(self):
+        metric = Metric(name="inf", transform=lambda x: -np.inf if x == 0 else -abs(x))
+        with pytest.raises(ValueError, match="non-finite"):
+            score.compute_leaf_scores(pd.Series([0.0, 0.5]), metric)
 
     def test_default_configuration_needs_no_setup(self, rng):
         data = pd.Series(rng.random(10))
