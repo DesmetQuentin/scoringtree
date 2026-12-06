@@ -56,10 +56,24 @@ def _apply_delta_sigma(
     return sigma * (data + delta)
 
 
+def _check_usable(data: Series, label: str, metric: Metric) -> None:
+    """Refuses empty data and data holding NaN or infinite values.
+
+    Raises:
+        ValueError: If the data is empty or not finite.
+    """
+    if data.empty:
+        raise ValueError(f"Empty {label} for metric '{metric.name}': nothing to score.")
+    if not np.isfinite(data.to_numpy(dtype=float)).all():
+        raise ValueError(
+            f"Non-finite {label} ({data.tolist()}) for metric '{metric.name}': "
+            "NaN and infinite values must be removed or replaced first."
+        )
+
+
 def _is_perfect(data: Series) -> bool:
-    """Checks whether all standardized values are ideal (0), ignoring NaNs."""
-    values = data.dropna()
-    return not values.empty and bool((values == 0).all())
+    """Checks whether all standardized values are ideal (0)."""
+    return bool((data == 0).all())
 
 
 def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
@@ -186,8 +200,10 @@ def compute_leaf_scores(
         Series: The computed scores for the leaf node.
 
     Raises:
-        ValueError: If the data is invalid for the metric, if the ensemble is
-            perfect (unless `raise_error` is False), or if the scaling ensemble is
+        ValueError: If the data (or the scaling ensemble) is empty, holds NaN or
+            infinite values, or is invalid for the metric; if the transform of the
+            metric returns positive or non-finite values; if the ensemble is
+            perfect (unless `raise_error` is False); or if the scaling ensemble is
             perfect while the data is not.
         ConvergenceError: If the beta search of the exponential profile does not
             converge ('raise_error' does not affect this).
@@ -195,6 +211,9 @@ def compute_leaf_scores(
     config = _config if config is None else config
 
     # 1. Data validity check
+    _check_usable(data_, "data", metric)
+    if scale_ensemble is not None:
+        _check_usable(scale_ensemble, "scale_ensemble", metric)
     if not (data_.apply(metric.valid_data)).all():
         raise ValueError(f"Invalid data ({data_}) for metric '{metric.name}'")
     if (
@@ -215,7 +234,14 @@ def compute_leaf_scores(
     if scale_ensemble is not None:
         scale_ensemble = scale_ensemble.apply(metric.transform)
     for standardized in (data, scale_ensemble):
-        if standardized is not None and (standardized.dropna() > 0).any():
+        if standardized is None:
+            continue
+        if not np.isfinite(standardized.to_numpy(dtype=float)).all():
+            raise ValueError(
+                f"The transform of metric '{metric.name}' returned non-finite values "
+                f"for {data_.tolist()}."
+            )
+        if (standardized > 0).any():
             raise ValueError(
                 f"The transform of metric '{metric.name}' returned positive values, "
                 "but standardized values must be 0 (ideal) or negative."
@@ -237,7 +263,7 @@ def compute_leaf_scores(
         log.warning(
             f"Perfect ensemble for metric '{metric.name}': all scores set to 1."
         )
-        return data.where(data.isna(), 1.0).astype(float)
+        return Series(1.0, index=data.index)
 
     # 3. Applies tolerance (delta) and scale factor (sigma)
     # - Tolerance shifts data rightward, towards 0 (ideal value)
