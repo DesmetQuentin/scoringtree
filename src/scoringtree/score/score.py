@@ -29,23 +29,30 @@ def _apply_delta_sigma(
     (calculated based on the tolerance parameter and maximum data value)
     and then scaling it by a scale factor sigma
     (calculated based on the mean of the shifted data).
-    - Delta shifts data rightward, towards 0 (ideal value)
+    - Delta shifts data rightward, towards 0 (ideal value), but never beyond it
     - Sigma centers the ensemble average around -1
+
+    The delta always comes from `data`, so the shifted data stays at or below 0
+    whatever the scale ensemble is, and a score cannot exceed 1. The scale
+    ensemble only provides sigma, computed from its own shifted values.
 
     Args:
         data: The input pandas Series to be transformed.
         config: The scoring configuration.
-        scale_ensemble: Optional standardized pandas Series from which delta and
-            sigma are computed instead of `data` (the ensemble average of
-            `scale_ensemble`, not of `data`, is then centered around -1).
+        scale_ensemble: Optional standardized pandas Series from which sigma is
+            computed instead of `data` (the ensemble average of `scale_ensemble`,
+            not of `data`, is then centered around -1).
 
     Returns:
         The transformed pandas Series after applying the transformation.
     """
+    tolerance = config.config["tolerance_parameter"]
+    delta = tolerance * abs(max(data))
     if scale_ensemble is None:
-        scale_ensemble = data
-    delta = config.config["tolerance_parameter"] * abs(max(scale_ensemble))
-    sigma = 1 / abs((scale_ensemble + delta).mean())
+        scale_ensemble, scale_delta = data, delta
+    else:
+        scale_delta = tolerance * abs(max(scale_ensemble))
+    sigma = 1 / abs((scale_ensemble + scale_delta).mean())
     return sigma * (data + delta)
 
 
@@ -207,6 +214,12 @@ def compute_leaf_scores(
     data = data.apply(metric.transform)
     if scale_ensemble is not None:
         scale_ensemble = scale_ensemble.apply(metric.transform)
+    for standardized in (data, scale_ensemble):
+        if standardized is not None and (standardized.dropna() > 0).any():
+            raise ValueError(
+                f"The transform of metric '{metric.name}' returned positive values, "
+                "but standardized values must be 0 (ideal) or negative."
+            )
 
     # A perfect ensemble has no scale: its average cannot be centered around -1
     if _is_perfect(data if scale_ensemble is None else scale_ensemble):
