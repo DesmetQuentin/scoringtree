@@ -21,7 +21,14 @@ def _format_weight(value: float) -> str:
         '0.03'
         >>> _format_weight(0.1000002)
         '0.1'
+        >>> _format_weight(0.001)
+        '0.001'
+        >>> _format_weight(0.0)
+        '0'
     """
+    if value != 0 and abs(value) < 0.005:
+        # Two decimals would show a nonzero weight as 0
+        return f"{value:.2g}"
     raw_string = f"{value:.2f}"
     if raw_string[-2:] == "00":
         return raw_string[:-3]
