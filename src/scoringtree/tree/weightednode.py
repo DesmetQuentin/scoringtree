@@ -13,6 +13,13 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound="WeightedNode")
 
 
+def _same_labels(first: Any, second: Any) -> bool:
+    """Checks that two indexes hold the same labels (or that neither exists)."""
+    return first is second or (
+        first is not None and second is not None and set(first) == set(second)
+    )
+
+
 class WeightedNode(Node):
     """Represents a node in a tree with additional weight and data attributes."""
 
@@ -177,7 +184,12 @@ class WeightedNode(Node):
             node.data = None
 
     def aggregate_children_data(self) -> None:
-        """Aggregates data from child nodes based on their weights."""
+        """Aggregates data from child nodes based on their weights.
+
+        Raises:
+            ValueError: If a child has no data, or if the data of the children do
+                not share the same index (they would be summed into NaNs).
+        """
         if len(self.children) == 0:
             log.warning(
                 f"{self.path_name} does not have children. Can't aggregate nothing. "
@@ -189,6 +201,14 @@ class WeightedNode(Node):
         if missing:
             raise ValueError(
                 f"Can't aggregate under {self.path_name}: no data for {missing}."
+            )
+
+        # Summing series aligns them on their index: unmatched labels become NaN
+        indexes = [getattr(child.data, "index", None) for child in self.children]
+        if any(not _same_labels(indexes[0], index) for index in indexes[1:]):
+            raise ValueError(
+                f"Can't aggregate under {self.path_name}: the data of the children "
+                "do not share the same index."
             )
 
         base_data_types = {
