@@ -16,6 +16,29 @@ class TestWeightedNode:
         with pytest.raises(ValueError):
             WeightedNode("name", weight=-1)
 
+    @pytest.mark.parametrize("weight", [float("nan"), float("inf"), -float("inf"), 0])
+    def test_non_finite_or_null_weight_raises_ValueError(self, weight):
+        with pytest.raises(ValueError, match="finite and strictly positive"):
+            WeightedNode("name", weight=weight)
+        node = WeightedNode("name")
+        with pytest.raises(ValueError, match="finite and strictly positive"):
+            node.weight = weight
+        assert node.weight is None
+
+    @pytest.mark.parametrize("weight", ["2", [1], True])
+    def test_non_numeric_weight_raises_TypeError(self, weight):
+        with pytest.raises(TypeError, match="real numbers"):
+            WeightedNode("name", weight=weight)
+        node = WeightedNode("name")
+        with pytest.raises(TypeError, match="real numbers"):
+            node.weight = weight
+
+    def test_numpy_numbers_are_valid_weights(self):
+        import numpy as np
+
+        assert WeightedNode("name", weight=np.float64(2.5)).weight == 2.5
+        assert WeightedNode("name", weight=np.int64(3)).weight == 3
+
     def test_str(self):
         node = WeightedNode("name")
         actual = str(node)

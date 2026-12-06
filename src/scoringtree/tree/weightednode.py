@@ -1,5 +1,7 @@
 import copy
 import logging
+import math
+import numbers
 from typing import Any, Dict, Optional, TypeVar
 
 from bigtree import Node, preorder_iter
@@ -11,6 +13,25 @@ __all__ = ["WeightedNode"]
 log = logging.getLogger(__name__)
 
 T = TypeVar("T", bound="WeightedNode")
+
+
+def _check_weight(weight: Any, path_name: str) -> None:
+    """Checks that a weight is None or a finite, strictly positive real number.
+
+    Raises:
+        TypeError: If the weight is neither None nor a real number.
+        ValueError: If the weight is not finite and strictly positive.
+    """
+    if weight is None:
+        return
+    if isinstance(weight, bool) or not isinstance(weight, numbers.Real):
+        raise TypeError(
+            f"Weights must be real numbers. Provided {weight!r} for node {path_name}."
+        )
+    if not math.isfinite(weight) or weight <= 0:
+        raise ValueError(
+            f"Weights must be finite and strictly positive. Provided {weight} for node {path_name}."
+        )
 
 
 def _same_labels(first: Any, second: Any) -> bool:
@@ -44,10 +65,7 @@ class WeightedNode(Node):
             **kwargs: Additional keyword arguments to pass to the parent Node class.
         """
         super().__init__(name=name, sep=sep, **kwargs)
-        if weight is not None and weight <= 0:
-            raise ValueError(
-                f"Weights must be strictly positive. Provided {weight} for node {self.path_name}."
-            )
+        _check_weight(weight, self.path_name)
         self._weight = weight
         self.data = data
         self.data_type = data_type
@@ -82,11 +100,13 @@ class WeightedNode(Node):
 
     @weight.setter
     def weight(self, new_weight: Optional[float]) -> None:
-        """Sets the weight of the node, ensuring it's positive and updating related properties."""
-        if new_weight is not None and new_weight <= 0:
-            raise ValueError(
-                f"Weights must be strictly positive. Provided {new_weight} for node {self.path_name}."
-            )
+        """Sets the weight of the node, ensuring it's a finite positive number and updating related properties.
+
+        Raises:
+            TypeError: If the weight is neither None nor a real number.
+            ValueError: If the weight is not finite and strictly positive.
+        """
+        _check_weight(new_weight, self.path_name)
         self._shut_down_siblings()
         self._weight = new_weight
 
