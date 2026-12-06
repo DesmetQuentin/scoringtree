@@ -28,6 +28,18 @@ class TestMatchPath:
         assert search.match_path(find_full_path(root, "a/c/d"), "*/c/*")
         assert not search.match_path(find_full_path(root, "a/c/d"), "*a")
 
+    def test_is_case_sensitive(self):
+        root = bash_to_tree("a/{b,c/d}")
+        assert not search.match_path(find_full_path(root, "a/c/d"), "*/C/*")
+
+    def test_does_not_depend_on_the_platform_case_rules(self, monkeypatch):
+        # fnmatch.fnmatch normalizes the case on Windows: the result must not follow
+        import ntpath
+
+        monkeypatch.setattr("os.path.normcase", ntpath.normcase)
+        root = bash_to_tree("a/{b,c/d}")
+        assert not search.match_path(find_full_path(root, "a/c/d"), "*/C/*")
+
 
 class TestFindLeavesMatchPath:
     def test(self):
