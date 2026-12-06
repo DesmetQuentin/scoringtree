@@ -319,7 +319,8 @@ def compute_scores(
             the one modified by 'configure_scoring'.
 
     Returns:
-        T: The root node of the tree with updated scores.
+        T: A copy of the tree with updated scores. When `root` is not a root
+            node, the copy is the detached subtree: it has no parent.
 
     Raises:
         ValueError: If a leaf node is missing data or data type information,
@@ -376,4 +377,6 @@ def compute_scores(
             node.aggregate_children_data()
             node.data_type = "Aggregated scores"
 
+    # The copy of a subtree is still attached to a copy of the whole tree
+    root.parent = None
     return root
