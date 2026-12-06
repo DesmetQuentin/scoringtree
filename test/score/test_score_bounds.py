@@ -47,7 +47,11 @@ SITUATIONS = {
 
 
 def score(data, ensemble, profile, steepness=50, tolerance=0.5):
-    """Scores `data` on `ensemble`, returning the scores of a diverged search too."""
+    """Scores `data` on `ensemble`, returning the scores of a diverged search too.
+
+    Returns None when the exponential beta cannot be tuned on this data (it has no
+    spread, or all its scores underflow): there is then nothing to bound.
+    """
     config = ScoringConfig(
         config=dict(
             profile=profile,
@@ -65,6 +69,18 @@ def score(data, ensemble, profile, steepness=50, tolerance=0.5):
         )
     except ConvergenceError as error:
         return error.scores
+    except ValueError as error:
+        if "same value for every beta" in str(error):
+            return None
+        raise
+
+
+def scored(data, ensemble, profile, steepness=50, tolerance=0.5):
+    """Like `score`, skipping the test when the beta cannot be tuned."""
+    scores = score(data, ensemble, profile, steepness, tolerance)
+    if scores is None:
+        pytest.skip("the exponential beta cannot be tuned on this data")
+    return scores
 
 
 def assert_in_unit_interval(scores):
@@ -79,7 +95,7 @@ class TestScoresNeverExceed1:
     @pytest.mark.parametrize("tolerance", TOLERANCES)
     def test_scale_ensemble_situations(self, situation, profile, tolerance):
         data, ensemble = SITUATIONS[situation]
-        assert_in_unit_interval(score(data, ensemble, profile, tolerance=tolerance))
+        assert_in_unit_interval(scored(data, ensemble, profile, tolerance=tolerance))
 
     @pytest.mark.parametrize("steepness", STEEPNESSES)
     @pytest.mark.parametrize("situation", SITUATIONS)
@@ -130,7 +146,7 @@ class TestRankingIsPreserved:
     @pytest.mark.parametrize("steepness", STEEPNESSES)
     def test_better_data_never_scores_lower(self, situation, profile, steepness):
         data, ensemble = SITUATIONS[situation]
-        scores = score(data, ensemble, profile, steepness, tolerance=0.5)
+        scores = scored(data, ensemble, profile, steepness, tolerance=0.5)
         best_first = np.argsort(np.abs(data), kind="stable")
         assert (np.diff(scores.to_numpy()[best_first]) <= TOL).all()
 
@@ -246,4 +262,5 @@ def test_random_scale_ensembles_never_give_more_than_1_exponential(
 ):
     usable(data, ensemble)
     scores = score(data, ensemble, "exponential", tolerance=tolerance)
+    assume(scores is not None)
     assert_in_unit_interval(scores)

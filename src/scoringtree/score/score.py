@@ -91,8 +91,14 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
         The transformed pandas Series after applying exponential scoring.
 
     Raises:
+        ValueError: If the tuning metric does not vary with beta (e.g. data
+            without spread), so that no beta can be chosen.
         ConvergenceError: If the optimal beta lies on the edge of the search range.
     """
+    if not data.any():
+        # Perfect data: every beta gives a score of 1
+        return Series(1.0, index=data.index)
+
     beta_bounds = config.config["exp_beta_bounds"]
     values = data.to_numpy(dtype=float)
     converged = True
@@ -104,6 +110,16 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
         # One row of scores per candidate beta
         score_mesh = beta_iter[:, np.newaxis] ** values[np.newaxis, :]
         metric_array = [config._tuning_metric(scores) for scores in score_mesh]
+        if iteration == 0 and np.allclose(
+            metric_array, metric_array[0], rtol=1e-9, atol=1e-12
+        ):
+            # Every beta is as good as any other: the optimum would be picked
+            # among rounding errors
+            raise ValueError(
+                "The tuning metric ('exp_tuning_metric') takes the same value for "
+                "every beta, so no beta can be chosen. This happens when the data "
+                "has no spread, e.g. a single value or identical values."
+            )
         target = config._metric_target(metric_array)
         matches = np.flatnonzero(np.asarray(metric_array) == target)
         if matches.size == 0:

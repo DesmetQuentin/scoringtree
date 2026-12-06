@@ -62,6 +62,40 @@ class TestComputeLeafScores:
         with pytest.raises(ValueError, match="non-finite"):
             score.compute_leaf_scores(pd.Series([0.0, 0.5]), metric)
 
+    @pytest.mark.parametrize(
+        "values", [[0.3] * 7, [5.0, 5.0, 5.0, 5.0], [2.0, 2.0], [2.0]]
+    )
+    def test_exponential_without_spread_raises_ValueError(self, values):
+        config = ScoringConfig(config=dict(profile="exponential"))
+        with pytest.raises(ValueError, match="same value for every beta"):
+            score.compute_leaf_scores(
+                pd.Series(values), Metric(name="MB"), config=config
+            )
+
+    def test_exponential_perfect_data_scores_1_on_an_imperfect_scale_ensemble(self):
+        config = ScoringConfig(config=dict(profile="exponential"))
+        scores = score.compute_leaf_scores(
+            pd.Series([0.0, 0.0]),
+            Metric(name="MB"),
+            scale_ensemble=pd.Series([1.0, 3.0]),
+            config=config,
+        )
+        pd.testing.assert_series_equal(scores, pd.Series([1.0, 1.0]))
+
+    def test_exponential_without_spread_is_tunable_with_another_metric(self):
+        # The refusal comes from the tuning metric, not from the data alone
+        config = ScoringConfig(
+            config=dict(
+                profile="exponential",
+                exp_tuning_metric="lambda s: abs(np.mean(s) - 0.5)",
+                exp_metric_target="lambda m: min(m)",
+            )
+        )
+        scores = score.compute_leaf_scores(
+            pd.Series([2.0, 2.0, 2.0]), Metric(name="MB"), config=config
+        )
+        np.testing.assert_allclose(scores, 0.5, atol=1e-2)
+
     def test_default_configuration_needs_no_setup(self, rng):
         data = pd.Series(rng.random(10))
         scores = score.compute_leaf_scores(data, Metric())
@@ -154,11 +188,6 @@ class TestComputeLeafScores:
         subset = data.iloc[[2, 5]]
         scores_sub = score.compute_leaf_scores(subset, metric, scale_ensemble=data)
         pd.testing.assert_series_equal(scores.iloc[[2, 5]], scores_sub)
-
-    def test_exponential_tied_optima_raise_ConvergenceError(self):
-        configure_scoring(config=dict(profile="exponential"), reset=True)
-        with pytest.raises(ConvergenceError):
-            score.compute_leaf_scores(pd.Series([-1.0, -1.0]), Metric())
 
     def test_perfect_ensemble_is_refused_by_default(self):
         with pytest.raises(ValueError, match="Perfect ensemble"):
