@@ -945,6 +945,29 @@ class TestDirToTree:
         root = construct.dir_to_tree(st_directory)
         assert isinstance(root, WeightedNode)
 
+    @pytest.mark.parametrize("suffix", ["", "/", "//", "/."])
+    def test_root_is_the_directory_whatever_the_way_to_write_it(self, tmp_path, suffix):
+        (tmp_path / "project" / "docs" / "api").mkdir(parents=True)
+        root = construct.dir_to_tree(str(tmp_path / "project") + suffix)
+        assert root.name == "project"
+        assert [node.path_name for node in preorder_iter(root)] == [
+            "/project",
+            "/project/docs",
+            "/project/docs/api",
+        ]
+
+    def test_current_directory(self, tmp_path, monkeypatch):
+        (tmp_path / "project" / "docs").mkdir(parents=True)
+        monkeypatch.chdir(tmp_path / "project")
+        assert construct.dir_to_tree(".").name == "project"
+        assert construct.dir_to_tree("../project").name == "project"
+
+    def test_directory_without_subdirectories_is_a_single_node(self, tmp_path):
+        (tmp_path / "empty").mkdir()
+        root = construct.dir_to_tree(str(tmp_path / "empty"))
+        assert root.name == "empty"
+        assert root.is_leaf
+
     def test_structure(self):
         test_directory = Path(__file__).parent.parent
         actual = sort_children(construct.dir_to_tree(test_directory))

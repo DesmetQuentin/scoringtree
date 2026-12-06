@@ -1018,7 +1018,9 @@ def dir_to_tree(
         node_type (Type[T]): Node type of tree to be created. Defaults to 'WeightedNode'.
 
     Returns:
-        T: The root node of the generated tree.
+        T: The root node of the generated tree, named after the directory (also
+            when the path ends with a separator or is '.'). A directory without
+            subdirectories gives a tree of one node.
     """
 
     def tree_dir_to_list(root_path: str) -> List[str]:
@@ -1030,13 +1032,13 @@ def dir_to_tree(
         Returns:
             List[str]: A list of relative paths within the directory structure.
         """
-        output_dirs = []
-        for root, dirs, _ in os.walk(root_path):
-            for dir in dirs:
-                full_path = os.path.relpath(
-                    os.path.join(root, dir), os.path.split(root_path)[0]
-                )
-                output_dirs.append(Path(full_path).as_posix())  # '/' separators
+        # Normalized, so that a trailing separator or '.' still names the directory
+        base = Path(os.path.abspath(root_path))
+        output_dirs = [base.name]
+        for current, dirs, _ in os.walk(base):
+            for directory in dirs:
+                relative = (Path(current) / directory).relative_to(base.parent)
+                output_dirs.append(relative.as_posix())  # '/' separators
 
         return output_dirs
 
