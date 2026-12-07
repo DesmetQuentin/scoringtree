@@ -415,6 +415,14 @@ class WeightedNode(Node):
         # Resets the relative weight status for the node's new children.
         self._shut_down_children()
 
+    @children.deleter  # type: ignore
+    def children(self) -> None:
+        """Detaches all the children, and resets their relative weights."""
+        detached = list(self.children)
+        Node.children.fdel(self)  # type: ignore
+        for child in detached:
+            child._rweight_ready = False
+
     def _shut_down_children(self) -> None:
         """Resets the relative weight status for the node's children."""
         for child in self.children:

@@ -438,3 +438,22 @@ class TestSetAttrs:
         with pytest.raises(ValidationError):
             node.set_attrs({"data": [1.0], "weight": -1})
         assert node.weight == 1 and node.data is None
+
+
+class TestDeletingChildren:
+    def test_detached_children_get_their_relative_weights_back(self):
+        root = WeightedNode("r")
+        first = WeightedNode("b", parent=root, weight=1)
+        WeightedNode("c", parent=root, weight=3)
+        assert first.rweight == 0.25
+        del root.children
+        assert first.parent is None
+        assert first.rweight == 1.0
+        assert first.compound_rweight == 1.0
+        assert root.children == ()
+
+    def test_setting_children_still_works_after_the_deleter_was_added(self):
+        root = WeightedNode("r")
+        kids = [WeightedNode("b", weight=1), WeightedNode("c", weight=3)]
+        root.children = kids
+        assert [kid.rweight for kid in root.children] == [0.25, 0.75]
