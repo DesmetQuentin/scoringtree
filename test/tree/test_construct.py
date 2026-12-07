@@ -138,8 +138,8 @@ class TestDictToTree:
             "a/b/d": {},
             "a/b/e": {},
             "a/c/f": {"data": pd.Series(data=[2, 3, 4], index=list("ABC"))},
-            "a/b/e/g": {"data": 1},
-            "a/b/e/h": {"data": 2.4},
+            "a/b/e/g": {"data": pd.Series([1])},
+            "a/b/e/h": {"data": pd.Series([2.4])},
         }
         root = construct.dict_to_tree(path_dict)
         for full_path, attrs in path_dict.items():
@@ -287,8 +287,8 @@ class TestDataframeToTree:
     def test_data(self):
         data_items = {
             "a/c/f": pd.Series(data=[2, 3, 4], index=list("ABC")),
-            "a/b/e/g": 1,
-            "a/b/e/h": 2.4,
+            "a/b/e/g": pd.Series([1]),
+            "a/b/e/h": pd.Series([2.4]),
         }
         path_data = pd.DataFrame(
             [
@@ -357,8 +357,8 @@ class TestDataframeToTreeByRelation:
     def test_data(self):
         data_items = {
             "a/c/f": pd.Series(data=[2, 3, 4], index=list("ABC")),
-            "a/b/e/g": 1,
-            "a/b/e/h": 2.4,
+            "a/b/e/g": pd.Series([1]),
+            "a/b/e/h": pd.Series([2.4]),
         }
         relation_data = pd.DataFrame(
             [

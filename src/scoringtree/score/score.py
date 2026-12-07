@@ -324,6 +324,17 @@ def compute_leaf_scores(
     raise ValidationError(f"Unknown scoring profile '{profile}'.")  # pragma: no cover
 
 
+def _check_same_length(tree: WeightedNode, label: str) -> None:
+    """Refuses leaves whose data do not all have the same length."""
+    lengths = {
+        leaf.path_name: len(leaf.data) for leaf in tree.leaves if leaf.data is not None
+    }
+    if len(set(lengths.values())) > 1:
+        raise ValidationError(
+            f"All leaves must hold {label} of the same length, got {lengths}."
+        )
+
+
 def compute_scores(
     tree: T,
     *,
@@ -355,6 +366,8 @@ def compute_scores(
 
     Raises:
         ValidationError: If a leaf node is missing data or data type information,
+            if the data of the leaves (or of the scaling ensemble) do not all have
+            the same length,
             if (with `scale_ensemble`) a leaf has no data in it, or if a
             leaf cannot be scored (see `compute_leaf_scores`).
         ConvergenceError: If the exponential scoring of a leaf does not converge.
@@ -364,6 +377,10 @@ def compute_scores(
     source = tree
     root = source.copy()
     root.clear_data()
+
+    _check_same_length(source, "data")
+    if scale_ensemble is not None:
+        _check_same_length(scale_ensemble, "scaling ensemble data")
 
     for node in postorder_iter(root):
         if node.is_leaf:

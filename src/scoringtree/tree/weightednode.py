@@ -2,8 +2,10 @@ import copy
 import logging
 import math
 import numbers
-from typing import Any, Dict, List, Optional, Tuple, TypeVar
+from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeVar, Union
 
+import numpy as np
+import pandas as pd
 from bigtree import Node, preorder_iter
 
 from ..errors import ValidationError
@@ -42,6 +44,25 @@ def _same_labels(first: Any, second: Any) -> bool:
     )
 
 
+def _to_series(value: Any, path: str) -> Optional[pd.Series]:
+    """Turns an ordered one-dimensional collection into a Series."""
+    if value is None or isinstance(value, pd.Series):
+        return value
+    if isinstance(value, (set, frozenset, dict, str, bytes)) or not (
+        isinstance(value, (np.ndarray, list, tuple, range, pd.Index))
+    ):
+        raise TypeError(
+            f"The data of '{path}' must be an ordered one-dimensional collection "
+            f"(a Series, a numpy array, a list or a tuple), not {type(value).__name__}."
+        )
+    array = np.asarray(value)
+    if array.ndim != 1:
+        raise ValidationError(
+            f"The data of '{path}' must be one-dimensional, got {array.ndim} dimensions."
+        )
+    return pd.Series(array)
+
+
 class WeightedNode(Node):
     """Represents a node in a tree with additional weight and data attributes."""
 
@@ -51,7 +72,7 @@ class WeightedNode(Node):
         *,
         sep: str = "/",
         weight: Optional[float] = None,
-        data: Any = None,
+        data: Optional[Union[pd.Series, np.ndarray, Sequence[Any]]] = None,
         data_type: Optional[str] = None,
         **kwargs: Any,
     ):
@@ -62,13 +83,17 @@ class WeightedNode(Node):
             name: The name of the node.
             sep: The separator used in path names.
             weight: The weight of the node (use the same unit among siblings).
-            data: Associated data with the node.
+            data: Associated data with the node: an ordered, one-dimensional
+                collection (a Series, a 1-D numpy array, a list or a tuple), stored as
+                a Series. Sets, dictionaries, scalars and multi-dimensional arrays
+                are refused.
             data_type: The type of the associated data.
             **kwargs: Additional keyword arguments to pass to the parent Node class.
         """
         super().__init__(name=name, sep=sep, **kwargs)
         _check_weight(weight, self.path_name)
         self._weight = weight
+        self._data: Optional[pd.Series] = None
         self.data = data
         self.data_type = data_type
 
@@ -112,14 +137,25 @@ class WeightedNode(Node):
         self._shut_down_siblings()
         self._weight = new_weight
 
+    @property
+    def data(self) -> Optional[pd.Series]:
+        """The data of the node: a Series, or None when it has none."""
+        return self._data
+
+    @data.setter
+    def data(
+        self, value: Optional[Union[pd.Series, np.ndarray, Sequence[Any]]]
+    ) -> None:
+        self._data = _to_series(value, self.path_name)
+
     def describe(
         self, exclude_attributes: Optional[List[str]] = None, exclude_prefix: str = ""
     ) -> List[Tuple[str, Any]]:
-        """Gets node information sorted by attribute name, including the weight.
+        """Gets node information sorted by attribute name, including weight and data.
 
-        The weight is stored in a private attribute, which bigtree's exporters and
-        copy functions skip (they exclude names starting with '_'), so it is
-        reported here under its public name.
+        They are stored in private attributes, which bigtree's exporters and
+        copy functions skip (they exclude names starting with '_'), so they are
+        reported here under their public names.
 
         Args:
             exclude_attributes: Names of the attributes to exclude.
@@ -130,10 +166,12 @@ class WeightedNode(Node):
         """
         exclude_attributes = exclude_attributes or []
         attributes = dict(super().describe(exclude_attributes, exclude_prefix))
-        if "weight" not in exclude_attributes and not (
-            exclude_prefix and "weight".startswith(exclude_prefix)
-        ):
-            attributes["weight"] = self._weight
+        for name, value in (("weight", self._weight), ("data", self._data)):
+            if name not in exclude_attributes and not (
+                exclude_prefix and name.startswith(exclude_prefix)
+            ):
+                attributes[name] = value
+        attributes.pop("_data", None) if exclude_prefix else None
         return sorted(attributes.items(), key=lambda item: item[0])
 
     def set_attrs(self, attrs: Dict[str, Any]) -> None:

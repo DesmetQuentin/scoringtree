@@ -391,3 +391,26 @@ class TestErrorHierarchy:
         assert scoringtree.ValidationError is ValidationError
         assert scoringtree.ScoringTreeError is ScoringTreeError
         assert scoringtree.ConvergenceError is ConvergenceError
+
+
+class TestLeavesHaveTheSameLength:
+    def _tree(self, lengths):
+        root = bash_to_tree("a/{b,c}")
+        for child, n in zip(root.children, lengths, strict=True):
+            child.data = [-float(i + 1) for i in range(n)]
+            child.data_type = "MB"
+        return root
+
+    def test_different_lengths_raise_ValidationError(self):
+        with pytest.raises(ValidationError, match="same length"):
+            score.compute_scores(self._tree([3, 4]))
+
+    def test_different_ensemble_lengths_raise_ValidationError(self):
+        with pytest.raises(ValidationError, match="scaling ensemble.*same length"):
+            score.compute_scores(self._tree([3, 3]), scale_ensemble=self._tree([5, 6]))
+
+    def test_ensemble_may_be_longer_than_the_data(self):
+        result = score.compute_scores(
+            self._tree([3, 3]), scale_ensemble=self._tree([5, 5])
+        )
+        assert len(result.data) == 3
