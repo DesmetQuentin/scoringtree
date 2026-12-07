@@ -309,7 +309,8 @@ def compute_leaf_scores(
 
     Raises:
         TypeError: If the data (or the scaling ensemble) is not an ordered
-            one-dimensional collection (e.g. a set or a scalar).
+            one-dimensional collection (e.g. a set or a scalar), or `metric` is not a
+            Metric.
         ValidationError: If the data (or the scaling ensemble) is missing, empty,
             multi-dimensional, not made of real numbers (booleans, complex
             numbers and text are refused), holds NaN or infinite values, or is
@@ -322,6 +323,10 @@ def compute_leaf_scores(
         ConvergenceError: If the beta search of the exponential profile does not
             converge ('on_perfect' does not affect this).
     """
+    if not isinstance(metric, Metric):
+        raise TypeError(
+            f"'metric' must be a Metric, not {type(metric).__name__} ({metric!r})."
+        )
     # Same inputs as the data of a node: any ordered one-dimensional collection
     series = _to_series(data, "data")
     if series is None:
@@ -513,6 +518,7 @@ def compute_scores(
             node, the copy is the detached subtree: it has no parent.
 
     Raises:
+        TypeError: If `tree` or `scale_ensemble` is not a WeightedNode.
         ValidationError: If a leaf node is missing data or data type information,
             if the scaling ensemble has no leaf at the path of a scored one,
             if the data of the leaves (or of the scaling ensemble) do not all have
@@ -521,6 +527,14 @@ def compute_scores(
             leaf cannot be scored (see `compute_leaf_scores`).
         ConvergenceError: If the exponential scoring of a leaf does not converge.
     """
+    for label, argument in (
+        ("tree", tree),
+        ("scale_ensemble", scale_ensemble),
+    ):
+        if argument is not None and not isinstance(argument, WeightedNode):
+            raise TypeError(
+                f"'{label}' must be a WeightedNode tree, not {type(argument).__name__}."
+            )
     config = get_default_config() if config is None else config
 
     source = tree
