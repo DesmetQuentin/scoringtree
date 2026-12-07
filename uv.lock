@@ -83,11 +83,11 @@ wheels = [
 
 [[package]]
 name = "bigtree"
-version = "0.20.1"
+version = "1.5.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f2/0e/c641f10daf83427fe854e2865f9069fdde85a4e1b4e78bb16686c4cf420e/bigtree-0.20.1.tar.gz", hash = "sha256:acfb0f932ab1b0e72947328a7fbf3337e50c22ffeed3d83cf4a5cd7c00ab6480", size = 1238640, upload-time = "2024-08-23T17:59:00.365Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0c/ff/7a79d3090a1f6d52bbe12da86e07d71dba56a6e2e34a3f70421d8593f571/bigtree-1.5.3.tar.gz", hash = "sha256:81169329ec92dfab7d8df9d61d85d8dea8b8512fbf073fbc95badc21eadcd14f", size = 1648987, upload-time = "2026-07-16T17:19:47.399Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cf/37/37e82c24ea1069b0ee967a5a4bdbde4c0feca426607e8ebcdf5da953879e/bigtree-0.20.1-py3-none-any.whl", hash = "sha256:58bb52ea54bc7109fb6ce750efe80fbef03464ccd11cf3ed076ba0d9bed4fe91", size = 77110, upload-time = "2024-08-23T17:58:58.903Z" },
+    { url = "https://files.pythonhosted.org/packages/70/d9/eb513c2ab577bc8400f75bb5c6a08ed24f3ab92b6a4164c98ba5c85b7646/bigtree-1.5.3-py3-none-any.whl", hash = "sha256:47879c5d80f4e0d50f2c8818d3b80fc58af24b5372608223aac25e5580ac0ed8", size = 137211, upload-time = "2026-07-16T17:19:46.044Z" },
 ]
 
 [[package]]
@@ -1653,7 +1653,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bigtree", specifier = ">=0.20.1,<0.21" },
+    { name = "bigtree", specifier = ">=0.20.1,<1.6" },
     { name = "braceexpand", specifier = ">=0.1.7" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.1.1,<3" },
