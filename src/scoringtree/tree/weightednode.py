@@ -394,7 +394,12 @@ class WeightedNode(Node):
             )
             self.data_type = f"Aggregation from {tuple(children_data_types.values())}"
 
-        self.data = sum(child.data * child.rweight for child in self.children)
+        # Same labels in any order: they are all put in the order of the first child,
+        # so that the result does not depend on how pandas aligns them
+        order = self.children[0].data.index
+        self.data = sum(
+            child.data.reindex(order) * child.rweight for child in self.children
+        )
 
     @Node.parent.setter  # type: ignore
     def parent(self, new_parent: T) -> None:

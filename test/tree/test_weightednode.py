@@ -477,3 +477,20 @@ class TestDataIsCopiedWhateverItsKind:
     def test_ragged_data_raises_ValidationError(self):
         with pytest.raises(ValidationError, match="regular"):
             WeightedNode("n", data=[[1], [1, 2]])
+
+
+class TestAggregationKeepsTheOrderOfTheFirstChild:
+    def test_reversed_integer_labels(self):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = pd.Series([1.0, 2.0, 3.0], index=[2, 1, 0])
+        root.children[1].data = pd.Series([3.0, 2.0, 1.0], index=[0, 1, 2])
+        root.aggregate_children_data()
+        assert root.data.index.tolist() == [2, 1, 0]
+        assert root.data.tolist() == [1.0, 2.0, 3.0]
+
+    def test_string_labels_keep_their_order(self):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = pd.Series([1.0, 3.0], index=["z", "y"])
+        root.children[1].data = pd.Series([1.0, 3.0], index=["z", "y"])
+        root.aggregate_children_data()
+        assert root.data.index.tolist() == ["z", "y"]
