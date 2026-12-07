@@ -404,6 +404,32 @@ def _compute_leaf_scores(
     raise ValidationError(f"Unknown scoring profile '{profile}'.")  # pragma: no cover
 
 
+def _find_in_ensemble(
+    ensemble: WeightedNode, source: WeightedNode, leaf: WeightedNode
+) -> Optional[WeightedNode]:
+    """Finds the leaf of the scaled tree in the scaling ensemble.
+
+    The leaf is looked up by its path relative to the scored tree, followed from the
+    root of the ensemble (the names of the two roots may differ). When that fails,
+    the ensemble is searched by the full path of the leaf, so that the ensemble of a
+    whole tree can serve one of its subtrees.
+    """
+    names = [node.name for node in leaf.node_path]
+    relative = names[len(list(source.node_path)) :]
+    found = ensemble
+    for name in relative:
+        children = {child.name: child for child in found.children}
+        if name not in children:
+            break
+        found = children[name]
+    else:
+        return found
+    try:
+        return find_full_path(ensemble, leaf.path_name)
+    except ValueError:
+        return None
+
+
 def _check_same_length(tree: WeightedNode, label: str) -> None:
     """Refuses leaves whose data do not all have the same length."""
     lengths = {
@@ -431,7 +457,9 @@ def compute_scores(
     Args:
         tree (T): The root node of the tree.
         scale_ensemble (T, optional): A tree holding the data of a scaling
-            ensemble on leaves at the same paths. When given, each leaf is
+            ensemble on leaves at the same paths, relative to its own root (the
+            root names may differ; the ensemble of a whole tree may also serve one
+            of its subtrees). When given, each leaf is
             scored on the scale of that ensemble's data (see
             `compute_leaf_scores`).
         on_perfect ("raise" or "one", optional): Whether to refuse leaves holding
@@ -446,6 +474,7 @@ def compute_scores(
 
     Raises:
         ValidationError: If a leaf node is missing data or data type information,
+            if the scaling ensemble has no leaf at the path of a scored one,
             if the data of the leaves (or of the scaling ensemble) do not all have
             the same length,
             if (with `scale_ensemble`) a leaf has no data in it, or if a
@@ -475,7 +504,7 @@ def compute_scores(
                 )
             scale_data = None
             if scale_ensemble is not None:
-                scale_node = find_full_path(scale_ensemble, node.path_name)
+                scale_node = _find_in_ensemble(scale_ensemble, source, node_)
                 if scale_node is None or scale_node.data is None:
                     raise ValidationError(
                         f"Missing scaling ensemble data for {node.path_name}. "
