@@ -3,7 +3,7 @@ from typing import Any, Callable, Literal, Optional, Sequence, Tuple, TypeVar, U
 
 import numpy as np
 import pandas as pd
-from bigtree import find_full_path, postorder_iter
+from bigtree import postorder_iter
 from pandas import Series
 
 from ..errors import ConvergenceError, ValidationError
@@ -519,9 +519,10 @@ def compute_scores(
     if scale_ensemble is not None:
         _check_same_length(scale_ensemble, "scaling ensemble data")
 
-    for node in postorder_iter(root):
+    # The copy has the structure of the source: its nodes are paired by position, not
+    # by path (a name may contain the separator)
+    for node, node_ in zip(postorder_iter(root), postorder_iter(source), strict=True):
         if node.is_leaf:
-            node_ = find_full_path(source, node.path_name)
             if node_.data is None:
                 raise ValidationError(
                     f"Missing data for {node_.path_name}. Can't compute leaf scores."

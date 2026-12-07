@@ -620,3 +620,21 @@ class TestScaleEnsembleIsMatchedByPosition:
         ensemble.children[0].data = [-1.0, -2.0]
         with pytest.raises(ValidationError, match="scaling ensemble data"):
             score.compute_scores(tree, scale_ensemble=ensemble)
+
+
+class TestUnusualNames:
+    def test_a_name_containing_the_separator_is_scored(self):
+        root = WeightedNode("r")
+        for name in ("x/y", "z"):
+            WeightedNode(name, parent=root, data=[-1.0, -2.0], data_type="MB")
+        result = score.compute_scores(root)
+        assert [child.name for child in result.children] == ["x/y", "z"]
+        assert result.data.between(0, 1).all()
+
+    def test_the_same_name_may_repeat_under_different_parents(self):
+        root = bash_to_tree("r/{a/x,b/x}")
+        for leaf in root.leaves:
+            leaf.data = [-1.0, -3.0]
+            leaf.data_type = "MB"
+        result = score.compute_scores(root)
+        assert len(list(result.leaves)) == 2
