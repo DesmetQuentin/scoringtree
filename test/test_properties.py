@@ -35,7 +35,7 @@ def score_values(data, config):
         pd.Series(data),
         Metric("MB"),
         on_perfect="one",
-        config=ScoringConfig(config=config),
+        config=ScoringConfig(parameters=config),
     )
     return scores.to_numpy()
 

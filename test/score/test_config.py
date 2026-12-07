@@ -19,23 +19,23 @@ from scoringtree import (
 class TestScoreConfig:
     def test_exponential(self):
         config = dict(profile="exponential")
-        configure_scoring(config=config, reset=True)
+        configure_scoring(parameters=config, reset=True)
 
     def test_cubic(self):
         config = dict(profile="cubic")
-        configure_scoring(config=config, reset=True)
+        configure_scoring(parameters=config, reset=True)
 
     def test_linear(self):
         config = dict(profile="linear")
-        configure_scoring(config=config, reset=True)
+        configure_scoring(parameters=config, reset=True)
 
     def test_eval_exptuningmetric(self):
         config = dict(profile="exponential", exp_tuning_metric="lambda E: np.std(E)")
-        configure_scoring(config=config, reset=True)
+        configure_scoring(parameters=config, reset=True)
 
     def test_eval_expmetrictarget(self):
         config = dict(profile="exponential", exp_metric_target="lambda std: max(std)")
-        configure_scoring(config=config, reset=True)
+        configure_scoring(parameters=config, reset=True)
 
     def test_config_errors(self):
         config_error = [
@@ -151,7 +151,7 @@ class TestScoreConfig:
         ]
         for config, error in config_error:
             with pytest.raises(error):
-                configure_scoring(config=config, reset=True)
+                configure_scoring(parameters=config, reset=True)
 
 
 @pytest.mark.parametrize(
@@ -176,14 +176,14 @@ class TestScoreConfig:
 )
 def test_non_finite_and_mistyped_parameters_are_refused(config, error):
     with pytest.raises(error):
-        configure_scoring(config=config)
+        configure_scoring(parameters=config)
 
 
 def test_numpy_numbers_are_valid_parameters():
     import numpy as np
 
     configure_scoring(
-        config=dict(
+        parameters=dict(
             cubic_steepness=np.float64(20),
             tolerance_parameter=np.float32(0.25),
             exp_beta_bounds=(np.int64(1), np.int64(10)),
@@ -200,8 +200,8 @@ def snapshot():
 @pytest.mark.parametrize(
     "overrides",
     [
-        dict(config=dict(profile="linear", exp_beta_bounds=(1, 1.5))),
-        dict(config=dict(profile="linear"), metrics={"bad": dict(transform=3)}),
+        dict(parameters=dict(profile="linear", exp_beta_bounds=(1, 1.5))),
+        dict(parameters=dict(profile="linear"), metrics={"bad": dict(transform=3)}),
     ],
 )
 def test_failed_update_leaves_configuration_untouched(overrides):
@@ -213,12 +213,12 @@ def test_failed_update_leaves_configuration_untouched(overrides):
 
 def test_misspelled_key_raises_ValueError():
     with pytest.raises(ValueError, match="cubic_steepnes"):
-        configure_scoring(config=dict(cubic_steepnes=10))
+        configure_scoring(parameters=dict(cubic_steepnes=10))
 
 
 def test_zero_increment_raises_ValueError():
     with pytest.raises(ValueError, match="exp_beta_increments"):
-        configure_scoring(config=dict(exp_beta_increments=[1, 0]))
+        configure_scoring(parameters=dict(exp_beta_increments=[1, 0]))
 
 
 @pytest.mark.parametrize("content", ["", "config:\nmetrics:\n", "metrics:\n  new:\n"])
@@ -244,7 +244,7 @@ def test_metrics_can_mix_objects_and_dictionaries():
 
 class TestScoringConfig:
     def test_is_independent_from_the_default(self):
-        linear = ScoringConfig(config=dict(profile="linear"))
+        linear = ScoringConfig(parameters=dict(profile="linear"))
         assert linear.parameters["profile"] == "linear"
         assert get_default_config().parameters["profile"] == "cubic"
 
@@ -252,7 +252,7 @@ class TestScoringConfig:
         data = pd.Series([-0.2, -1.0, -1.8])
         metric = Metric("m", transform=lambda x: x)
         cubic = ScoringConfig()
-        linear = ScoringConfig(config=dict(profile="linear"))
+        linear = ScoringConfig(parameters=dict(profile="linear"))
         first = compute_leaf_scores(data, metric, config=cubic)
         other = compute_leaf_scores(data, metric, config=linear)
         again = compute_leaf_scores(data, metric, config=cubic)
@@ -302,14 +302,14 @@ class TestScoringConfigIsImmutable:
 
     def test_sequences_are_tuples(self):
         config = ScoringConfig(
-            config=dict(exp_beta_bounds=[1, 10], exp_beta_increments=[1, 0.1])
+            parameters=dict(exp_beta_bounds=[1, 10], exp_beta_increments=[1, 0.1])
         )
         assert config.parameters["exp_beta_bounds"] == (1, 10)
         assert config.parameters["exp_beta_increments"] == (1, 0.1)
 
     def test_changing_the_argument_afterwards_changes_nothing(self):
         increments = [1, 0.1]
-        config = ScoringConfig(config=dict(exp_beta_increments=increments))
+        config = ScoringConfig(parameters=dict(exp_beta_increments=increments))
         increments.append(5)
         assert config.parameters["exp_beta_increments"] == (1, 0.1)
 
@@ -317,14 +317,14 @@ class TestScoringConfigIsImmutable:
 class TestReplace:
     def test_returns_a_modified_copy(self):
         config = ScoringConfig()
-        other = config.replace(config=dict(profile="linear"))
+        other = config.replace(parameters=dict(profile="linear"))
         assert other.parameters["profile"] == "linear"
         assert config.parameters["profile"] == "cubic"
         assert other is not config
 
     def test_keeps_what_is_not_overridden(self):
-        config = ScoringConfig(config=dict(cubic_steepness=10), metrics={"a": {}})
-        other = config.replace(config=dict(profile="linear"))
+        config = ScoringConfig(parameters=dict(cubic_steepness=10), metrics={"a": {}})
+        other = config.replace(parameters=dict(profile="linear"))
         assert other.parameters["cubic_steepness"] == 10
         assert set(other.metrics) == set(config.metrics)
 
@@ -341,14 +341,14 @@ class TestReplace:
     def test_invalid_override_raises_and_leaves_the_original_untouched(self):
         config = ScoringConfig()
         with pytest.raises(ValueError):
-            config.replace(config=dict(profile="typo"))
+            config.replace(parameters=dict(profile="typo"))
         assert config == ScoringConfig()
 
 
 class TestEqualityAndRepresentation:
     def test_equal_when_parameters_and_metrics_are_equal(self):
         assert ScoringConfig() == ScoringConfig()
-        assert ScoringConfig(config=dict(profile="linear")) != ScoringConfig()
+        assert ScoringConfig(parameters=dict(profile="linear")) != ScoringConfig()
         assert ScoringConfig(metrics={"a": {}}) != ScoringConfig()
         assert ScoringConfig() != "ScoringConfig()"
 
@@ -368,7 +368,7 @@ class TestPickling:
 
     def test_configuration_with_string_parameters_and_metrics_survives_pickling(self):
         config = ScoringConfig(
-            config=dict(
+            parameters=dict(
                 profile="exponential",
                 exp_tuning_metric="lambda s: np.var(s)",
                 exp_beta_bounds=(1, 20),
@@ -380,7 +380,7 @@ class TestPickling:
         assert restored.metrics["mine"].standardize(2) == -2
 
     def test_restored_configuration_scores_like_the_original(self):
-        config = ScoringConfig(config=dict(profile="linear"))
+        config = ScoringConfig(parameters=dict(profile="linear"))
         restored = pickle.loads(pickle.dumps(config))
         data = pd.Series([-0.2, -1.0, -1.8])
         metric = Metric(name="m", transform="lambda x: x")
@@ -390,14 +390,14 @@ class TestPickling:
         )
 
     def test_configuration_with_a_lambda_cannot_be_pickled(self):
-        config = ScoringConfig(config=dict(exp_metric_target=lambda m: max(m)))
+        config = ScoringConfig(parameters=dict(exp_metric_target=lambda m: max(m)))
         with pytest.raises((pickle.PicklingError, AttributeError)):
             pickle.dumps(config)
 
     def test_scores_can_be_computed_in_another_process(self):
         from concurrent.futures import ProcessPoolExecutor
 
-        config = ScoringConfig(config=dict(profile="linear"))
+        config = ScoringConfig(parameters=dict(profile="linear"))
         data = pd.Series([-0.2, -1.0, -1.8])
         with ProcessPoolExecutor(max_workers=1) as pool:
             scores = pool.submit(
@@ -411,7 +411,7 @@ class TestPickling:
 class TestDefaultConfiguration:
     def test_configure_replaces_the_default_without_modifying_the_old_one(self):
         before = get_default_config()
-        configure_scoring(config=dict(profile="linear"))
+        configure_scoring(parameters=dict(profile="linear"))
         after = get_default_config()
         assert before.parameters["profile"] == "cubic"
         assert after.parameters["profile"] == "linear"
@@ -420,14 +420,14 @@ class TestDefaultConfiguration:
     def test_failed_configure_keeps_the_same_default_object(self):
         before = get_default_config()
         with pytest.raises(ValueError):
-            configure_scoring(config=dict(profile="typo"))
+            configure_scoring(parameters=dict(profile="typo"))
         assert get_default_config() is before
 
     def test_scoring_uses_the_default_at_call_time(self):
         data = pd.Series([-0.2, -1.0, -1.8])
         metric = Metric(name="m", transform="lambda x: x")
         cubic = compute_leaf_scores(data, metric)
-        configure_scoring(config=dict(profile="linear"))
+        configure_scoring(parameters=dict(profile="linear"))
         assert not compute_leaf_scores(data, metric).equals(cubic)
 
 
@@ -464,7 +464,7 @@ class TestMalformedYaml:
 
     def test_config_argument_which_is_not_a_mapping(self):
         with pytest.raises(TypeError, match="must be a mapping"):
-            ScoringConfig(config=[1, 2])
+            ScoringConfig(parameters=[1, 2])
 
 
 class TestConfigIsFinalAndMessagesAreExact:
@@ -474,8 +474,8 @@ class TestConfigIsFinalAndMessagesAreExact:
 
     def test_beta_bounds_message_says_at_least_1(self):
         with pytest.raises(ValidationError, match="at least 1"):
-            ScoringConfig(config=dict(exp_beta_bounds=(0.5, 30)))
-        assert ScoringConfig(config=dict(exp_beta_bounds=(1, 30))).parameters[
+            ScoringConfig(parameters=dict(exp_beta_bounds=(0.5, 30)))
+        assert ScoringConfig(parameters=dict(exp_beta_bounds=(1, 30))).parameters[
             "exp_beta_bounds"
         ] == (1, 30)
 
@@ -483,11 +483,13 @@ class TestConfigIsFinalAndMessagesAreExact:
 class TestBetaGridNeedsAnInteriorPoint:
     def test_an_increment_covering_the_whole_range_is_refused(self):
         with pytest.raises(ValidationError, match="at most half the range"):
-            ScoringConfig(config=dict(exp_beta_bounds=(1, 2), exp_beta_increments=(1,)))
+            ScoringConfig(
+                parameters=dict(exp_beta_bounds=(1, 2), exp_beta_increments=(1,))
+            )
 
     def test_half_the_range_is_enough(self):
         config = ScoringConfig(
-            config=dict(exp_beta_bounds=(1, 3), exp_beta_increments=(1,))
+            parameters=dict(exp_beta_bounds=(1, 3), exp_beta_increments=(1,))
         )
         assert config.parameters["exp_beta_increments"] == (1,)
 
@@ -519,3 +521,42 @@ class TestUnreadableYaml:
         path.write_text("config: {profile: [")
         with pytest.raises(ScoringTreeError):
             ScoringConfig(path)
+
+
+class TestParametersArgument:
+    """'config' is a ScoringConfig everywhere, and the mapping is 'parameters'."""
+
+    def test_the_mapping_is_named_parameters_in_the_three_entry_points(self):
+        import inspect
+
+        for function in (
+            ScoringConfig.__init__,
+            ScoringConfig.replace,
+            configure_scoring,
+        ):
+            names = inspect.signature(function).parameters
+            assert "parameters" in names and "config" not in names
+
+    def test_the_old_name_is_refused(self):
+        with pytest.raises(TypeError):
+            ScoringConfig(config=dict(profile="linear"))
+        with pytest.raises(TypeError):
+            ScoringConfig().replace(config=dict(profile="linear"))
+        with pytest.raises(TypeError):
+            configure_scoring(config=dict(profile="linear"))
+
+    def test_the_scoring_functions_still_take_a_ScoringConfig_as_config(self):
+        import inspect
+
+        from scoringtree import compute_leaf_scores, compute_scores
+
+        for function in (compute_scores, compute_leaf_scores):
+            assert "config" in inspect.signature(function).parameters
+
+    def test_parameters_work_like_config_did(self):
+        config = ScoringConfig(parameters=dict(profile="linear"))
+        assert config.parameters["profile"] == "linear"
+        assert (
+            config.replace(parameters=dict(profile="cubic")).parameters["profile"]
+            == "cubic"
+        )

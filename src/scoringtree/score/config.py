@@ -258,10 +258,10 @@ def _check_compatibility(parameters: Mapping[str, Any]) -> None:
 
 
 def _merge(
-    parameters: Mapping[str, Any],
+    base_parameters: Mapping[str, Any],
     metrics: Mapping[str, Metric],
     yaml_file: Optional[Union[str, os.PathLike]],
-    config: Optional[Mapping[str, Any]],
+    parameters: Optional[Mapping[str, Any]],
     new_metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]],
 ) -> Tuple[Dict[str, Any], Dict[str, Metric]]:
     """Overrides parameters and metrics, first from the file, then from the arguments.
@@ -272,13 +272,15 @@ def _merge(
     file_metrics: Dict[str, Any] = {}
     if yaml_file is not None:
         file_config, file_metrics = _read_yaml(yaml_file)
-    if config is not None and not isinstance(config, Mapping):
-        raise TypeError(f"'config' must be a mapping, not {type(config).__name__}.")
-    overrides = {**file_config, **(config or {})}
+    if parameters is not None and not isinstance(parameters, Mapping):
+        raise TypeError(
+            f"'parameters' must be a mapping, not {type(parameters).__name__}."
+        )
+    overrides = {**file_config, **(parameters or {})}
     _check_config_validity(file_config)
     _check_config_validity(overrides)
 
-    merged = {**parameters, **overrides}
+    merged = {**base_parameters, **overrides}
     # Sequences become tuples, so that nothing can be modified in place
     for key in ("exp_beta_bounds", "exp_beta_increments"):
         merged[key] = tuple(merged[key])
@@ -331,14 +333,14 @@ class ScoringConfig:
         self,
         yaml_file: Optional[Union[str, os.PathLike]] = None,
         *,
-        config: Optional[Mapping[str, Any]] = None,
+        parameters: Optional[Mapping[str, Any]] = None,
         metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]] = None,
     ) -> None:
         """Creates a configuration from the defaults and the given overrides.
 
         Args:
             yaml_file (str, optional): Path to a YAML file containing configuration parameters.
-            config (Dict[str, Any], optional): Parameters overriding the YAML settings.
+            parameters (Dict[str, Any], optional): Parameters overriding the YAML settings.
             metrics (Dict[str, Any], optional): Metrics to add or replace, as
                 'Metric' objects or dictionaries of their arguments.
 
@@ -347,10 +349,10 @@ class ScoringConfig:
             ValidationError: If there are issues with the parameters or compatibility between them.
             OSError: If the YAML file cannot be read.
         """
-        parameters, merged_metrics = _merge(
-            _default_parameters(), _default_metrics(), yaml_file, config, metrics
+        merged, merged_metrics = _merge(
+            _default_parameters(), _default_metrics(), yaml_file, parameters, metrics
         )
-        self._store(parameters, merged_metrics)
+        self._store(merged, merged_metrics)
 
     def _store(self, parameters: Dict[str, Any], metrics: Dict[str, Metric]) -> None:
         object.__setattr__(self, "_parameters", MappingProxyType(parameters))
@@ -370,7 +372,7 @@ class ScoringConfig:
         self,
         yaml_file: Optional[Union[str, os.PathLike]] = None,
         *,
-        config: Optional[Mapping[str, Any]] = None,
+        parameters: Optional[Mapping[str, Any]] = None,
         metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]] = None,
     ) -> "ScoringConfig":
         """Returns a copy with some parameters and metrics overridden.
@@ -380,7 +382,7 @@ class ScoringConfig:
 
         Args:
             yaml_file (str, optional): Path to a YAML file containing configuration parameters.
-            config (Dict[str, Any], optional): Parameters overriding the YAML settings.
+            parameters (Dict[str, Any], optional): Parameters overriding the YAML settings.
             metrics (Dict[str, Any], optional): Metrics to add or replace.
 
         Returns:
@@ -391,11 +393,11 @@ class ScoringConfig:
             ValidationError: If there are issues with the parameters or compatibility between them.
             OSError: If the YAML file cannot be read.
         """
-        parameters, merged_metrics = _merge(
-            self._parameters, self._metrics, yaml_file, config, metrics
+        merged, merged_metrics = _merge(
+            self._parameters, self._metrics, yaml_file, parameters, metrics
         )
         new = object.__new__(ScoringConfig)
-        new._store(parameters, merged_metrics)
+        new._store(merged, merged_metrics)
         return new
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -429,7 +431,7 @@ class ScoringConfig:
 
 def _restore(parameters: Dict[str, Any], metrics: Dict[str, Metric]) -> ScoringConfig:
     """Rebuilds a pickled configuration."""
-    return ScoringConfig(config=parameters, metrics=metrics)
+    return ScoringConfig(parameters=parameters, metrics=metrics)
 
 
 # The default configuration, used when none is given
@@ -448,7 +450,7 @@ def get_default_config() -> ScoringConfig:
 def configure_scoring(
     yaml_file: Optional[Union[str, os.PathLike]] = None,
     *,
-    config: Optional[Mapping[str, Any]] = None,
+    parameters: Optional[Mapping[str, Any]] = None,
     metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]] = None,
     reset: bool = False,
 ) -> None:
@@ -460,7 +462,7 @@ def configure_scoring(
 
     Args:
         yaml_file (str, optional): Path to a YAML file containing configuration parameters.
-        config (Dict[str, Any], optional): Additional configuration parameters to override the YAML settings.
+        parameters (Dict[str, Any], optional): Additional parameters to override the YAML settings.
         metrics (Dict[str, Any], optional): Custom metrics to be added or updated.
         reset(bool, optional): Boolean for cancelling previous configurations and start over from the defaults.
             Defaults to False.
@@ -473,9 +475,9 @@ def configure_scoring(
     global _default_config
     if reset:
         _default_config = ScoringConfig(
-            yaml_file=yaml_file, config=config, metrics=metrics
+            yaml_file=yaml_file, parameters=parameters, metrics=metrics
         )
     else:
         _default_config = _default_config.replace(
-            yaml_file=yaml_file, config=config, metrics=metrics
+            yaml_file=yaml_file, parameters=parameters, metrics=metrics
         )

@@ -42,7 +42,7 @@ class TestComputeLeafScores:
         "values", [[1, 2, 3, np.nan], [np.nan, 1, 2, 3], [1, 2, np.inf], [-np.inf, 1]]
     )
     def test_non_finite_data_raises_ValueError(self, profile, values):
-        config = ScoringConfig(config=dict(profile=profile))
+        config = ScoringConfig(parameters=dict(profile=profile))
         with pytest.raises(ValueError, match="Non-finite data"):
             score.compute_leaf_scores(
                 pd.Series(values), Metric(name="MB"), config=config
@@ -82,14 +82,14 @@ class TestComputeLeafScores:
         "values", [[0.3] * 7, [5.0, 5.0, 5.0, 5.0], [2.0, 2.0], [2.0]]
     )
     def test_exponential_without_spread_raises_ValueError(self, values):
-        config = ScoringConfig(config=dict(profile="exponential"))
+        config = ScoringConfig(parameters=dict(profile="exponential"))
         with pytest.raises(ValueError, match="same value for every beta"):
             score.compute_leaf_scores(
                 pd.Series(values), Metric(name="MB"), config=config
             )
 
     def test_exponential_perfect_data_scores_1_on_an_imperfect_scale_ensemble(self):
-        config = ScoringConfig(config=dict(profile="exponential"))
+        config = ScoringConfig(parameters=dict(profile="exponential"))
         scores = score.compute_leaf_scores(
             pd.Series([0.0, 0.0]),
             Metric(name="MB"),
@@ -101,7 +101,7 @@ class TestComputeLeafScores:
     def test_exponential_without_spread_is_tunable_with_another_metric(self):
         # The refusal comes from the tuning metric, not from the data alone
         config = ScoringConfig(
-            config=dict(
+            parameters=dict(
                 profile="exponential",
                 exp_tuning_metric="lambda s: abs(np.mean(s) - 0.5)",
                 exp_metric_target="lambda m: min(m)",
@@ -120,14 +120,14 @@ class TestComputeLeafScores:
     def test_linear(self, rng):
         metric = Metric("MB")
         data = pd.Series(rng.random(10))
-        configure_scoring(config=dict(profile="linear"), reset=True)
+        configure_scoring(parameters=dict(profile="linear"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
         assert scores.between(0, 1).all()
 
     def test_cubic(self, rng):
         metric = Metric("MB")
         data = pd.Series(rng.random(10))
-        configure_scoring(config=dict(profile="cubic"), reset=True)
+        configure_scoring(parameters=dict(profile="cubic"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
         assert scores.between(0, 1).all()
 
@@ -168,14 +168,14 @@ class TestComputeLeafScores:
                 -1.4942710913026347,
             ]
         )
-        configure_scoring(config=dict(profile="exponential"), reset=True)
+        configure_scoring(parameters=dict(profile="exponential"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
         assert scores.between(0, 1).all()
 
     def test_exponential_divergence_raises_ConvergenceError(self):
         metric = Metric("m", bounds=(None, 0), transform=lambda x: x)
         data = pd.Series([-2, 0], index=["p", "q"], name="values")
-        configure_scoring(config=dict(profile="exponential"), reset=True)
+        configure_scoring(parameters=dict(profile="exponential"), reset=True)
         with pytest.raises(ConvergenceError) as error:
             score.compute_leaf_scores(data, metric)
         assert error.value.scores.between(0, 1).all()
@@ -191,7 +191,7 @@ class TestComputeLeafScores:
     def test_scale_ensemble_equal_to_data_changes_nothing(self, rng):
         metric = Metric("MB")
         data = pd.Series(rng.random(10))
-        configure_scoring(config=dict(profile="cubic"), reset=True)
+        configure_scoring(parameters=dict(profile="cubic"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
         scores_scaled = score.compute_leaf_scores(data, metric, scale_ensemble=data)
         pd.testing.assert_series_equal(scores, scores_scaled)
@@ -199,7 +199,7 @@ class TestComputeLeafScores:
     def test_subset_on_given_scale_matches_ensemble(self, rng):
         metric = Metric("MB")
         data = pd.Series(rng.random(10))
-        configure_scoring(config=dict(profile="cubic"), reset=True)
+        configure_scoring(parameters=dict(profile="cubic"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
         subset = data.iloc[[2, 5]]
         scores_sub = score.compute_leaf_scores(subset, metric, scale_ensemble=data)
@@ -218,7 +218,7 @@ class TestComputeLeafScores:
 
     @pytest.mark.parametrize("profile", ["cubic", "linear", "exponential"])
     def test_perfect_ensemble_scores_1_with_on_perfect_one(self, profile):
-        configure_scoring(config=dict(profile=profile), reset=True)
+        configure_scoring(parameters=dict(profile=profile), reset=True)
         scores = score.compute_leaf_scores(
             pd.Series([0.0, 0.0]), Metric("MB"), on_perfect="one"
         )
@@ -244,7 +244,7 @@ class TestComputeLeafScores:
 
     def test_metric_target_outside_tuning_values_raises_ValueError(self):
         configure_scoring(
-            config=dict(profile="exponential", exp_metric_target=lambda m: -1),
+            parameters=dict(profile="exponential", exp_metric_target=lambda m: -1),
             reset=True,
         )
         with pytest.raises(ValueError):
@@ -279,7 +279,7 @@ class TestComputeScores:
         metric = Metric(name="test", bounds=(None, 0), transform=lambda x: x)
         data = pd.Series([-2, 0])
         configure_scoring(
-            config=dict(profile="exponential"), metrics={"test": metric}, reset=True
+            parameters=dict(profile="exponential"), metrics={"test": metric}, reset=True
         )
         root = bash_to_tree("a/{b,c}")
         root.children[0].data = data
@@ -290,7 +290,7 @@ class TestComputeScores:
             score.compute_scores(root)
 
     def test_subset_on_given_scale_matches_ensemble(self, rng):
-        configure_scoring(config=dict(profile="cubic"), reset=True)
+        configure_scoring(parameters=dict(profile="cubic"), reset=True)
         ensemble = bash_to_tree("a/{b,c}")
         for child in ensemble.children:
             child.data = pd.Series(rng.uniform(-1, 1, size=10))
@@ -327,7 +327,7 @@ class TestComputeScores:
         assert root.data is None
 
     def test_missing_scale_ensemble_data_raises_ValueError(self, rng):
-        configure_scoring(config=dict(profile="cubic"), reset=True)
+        configure_scoring(parameters=dict(profile="cubic"), reset=True)
         root = bash_to_tree("a/{b,c}")
         for child in root.children:
             child.data = pd.Series(rng.uniform(-1, 1, size=10))
@@ -361,14 +361,14 @@ class TestErrorHierarchy:
 
     def test_invalid_configuration_raises_ValidationError(self):
         with pytest.raises(ValidationError):
-            ScoringConfig(config=dict(profile="typo"))
+            ScoringConfig(parameters=dict(profile="typo"))
 
     def test_invalid_weight_raises_ValidationError(self):
         with pytest.raises(ValidationError):
             WeightedNode("a", weight=-1)
 
     def test_divergence_is_caught_as_ScoringTreeError_and_keeps_its_scores(self):
-        config = ScoringConfig(config=dict(profile="exponential"))
+        config = ScoringConfig(parameters=dict(profile="exponential"))
         metric = Metric("test", bounds=(None, 0), transform=lambda x: x)
         data = pd.Series([-2, 0])
         with pytest.raises(ScoringTreeError) as error:
@@ -525,7 +525,7 @@ class TestUnusableValues:
     )
     @pytest.mark.parametrize("profile", ["linear", "cubic", "exponential"])
     def test_values_which_break_the_scale_factor_are_refused(self, data, profile):
-        config = ScoringConfig(config=dict(profile=profile))
+        config = ScoringConfig(parameters=dict(profile=profile))
         with pytest.raises(ValidationError, match="scale factor"):
             score.compute_leaf_scores(data, self.MB, config=config)
 
@@ -573,7 +573,7 @@ class TestScaleEnsembleLookup:
 
 
 class TestScaleEnsembleIsMatchedByPosition:
-    CONFIG = ScoringConfig(config=dict(profile="linear"))
+    CONFIG = ScoringConfig(parameters=dict(profile="linear"))
 
     def _setup(self):
         tree = bash_to_tree("a/{b/{x,y},x}")
@@ -643,7 +643,7 @@ class TestUnusualNames:
 class TestSmallResultDetails:
     @pytest.mark.parametrize("profile", ["linear", "cubic", "exponential"])
     def test_the_scores_are_unnamed_whatever_the_profile(self, profile):
-        config = ScoringConfig(config=dict(profile=profile))
+        config = ScoringConfig(parameters=dict(profile=profile))
         data = pd.Series([-1.0, -2.0, -3.0, -4.0], name="foo")
         assert score.compute_leaf_scores(data, Metric("MB"), config=config).name is None
 

@@ -54,7 +54,7 @@ def score(data, ensemble, profile, steepness=50, tolerance=0.5):
     spread, or all its scores underflow): there is then nothing to bound.
     """
     config = ScoringConfig(
-        config=dict(
+        parameters=dict(
             profile=profile,
             cubic_steepness=steepness,
             tolerance_parameter=tolerance,
@@ -134,7 +134,7 @@ class TestScoresNeverExceed1:
     def test_data_as_its_own_reference_changes_nothing(self, tolerance):
         data = pd.Series([0.5, 1.5, 4.0, 2.0])
         config = ScoringConfig(
-            config=dict(profile="linear", tolerance_parameter=tolerance)
+            parameters=dict(profile="linear", tolerance_parameter=tolerance)
         )
         alone = compute_leaf_scores(data, MB, config=config)
         scaled = compute_leaf_scores(data, MB, scale_ensemble=data, config=config)
@@ -165,7 +165,7 @@ class TestTreeScoresNeverExceed1:
             ref_child.data = pd.Series(ensemble, dtype=float)
             ref_child.data_type = "MB"
         config = ScoringConfig(
-            config=dict(profile=profile, cubic_steepness=0, tolerance_parameter=0.5)
+            parameters=dict(profile=profile, cubic_steepness=0, tolerance_parameter=0.5)
         )
         scored = compute_scores(
             root, scale_ensemble=reference, on_perfect="one", config=config
@@ -272,7 +272,7 @@ class TestExponentialBetaComesFromTheReference:
 
     REFERENCE = pd.Series([-1.0, -2.0, -3.0, -4.0, -5.0, -6.0])
     METRIC = Metric("m", bounds=(None, 0), transform=lambda x: x)
-    CONFIG = ScoringConfig(config=dict(profile="exponential"))
+    CONFIG = ScoringConfig(parameters=dict(profile="exponential"))
 
     def _score(self, data, reference=None):
         return compute_leaf_scores(
@@ -305,7 +305,7 @@ class TestExponentialBetaComesFromTheReference:
 
     @pytest.mark.parametrize("profile", ["linear", "cubic"])
     def test_other_profiles_were_already_independent_of_the_batch(self, profile):
-        config = ScoringConfig(config=dict(profile=profile))
+        config = ScoringConfig(parameters=dict(profile=profile))
         a = compute_leaf_scores(
             pd.Series([-2.0, -3.0]),
             self.METRIC,
