@@ -68,23 +68,23 @@ def set_weight_by_name(tree: T, dict_weights: Dict[str, float]) -> None:
     _assign_all(plan)
 
 
-def mul_weight_by_name(tree: T, dict_weights: Dict[str, float]) -> None:
+def mul_weight_by_name(tree: T, factors: Dict[str, float]) -> None:
     """Multiplies the weight of nodes in a tree by a factor specified by their name.
 
     Nothing is modified if an error is raised.
 
     Args:
         tree (T): The root of the tree.
-        dict_weights (Dict[str, float]): A dictionary mapping node names to multiplication factors.
+        factors (Dict[str, float]): A dictionary mapping node names to multiplication factors.
 
     Raises:
         TypeError: If a factor is not a real number.
         ValidationError: If a name matches no node of the tree, or a resulting
             weight is not finite and strictly positive.
     """
-    nodes = _nodes_by_name(tree, dict_weights)
+    nodes = _nodes_by_name(tree, factors)
     plan: List[Tuple[WeightedNode, float]] = []
-    for name, weight in dict_weights.items():
+    for name, weight in factors.items():
         _check_weight(weight, name)
         for node in nodes[name]:
             if node.weight is None:
@@ -121,7 +121,7 @@ def set_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
     _assign_all(plan)
 
 
-def mul_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
+def mul_children_weights(node: T, factors: Dict[str, float]) -> None:
     """Multiplies the weight of the children of a node based on a dictionary.
 
     Nothing is modified if an error is raised. Names which are not children of
@@ -129,17 +129,17 @@ def mul_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
 
     Args:
         node (T): The parent node whose children's weights will be multiplied.
-        dict_weights (Dict[str, float]): A dictionary mapping child node names to multiplication factors.
+        factors (Dict[str, float]): A dictionary mapping child node names to multiplication factors.
 
     Raises:
         TypeError: If a factor is not a real number.
         ValidationError: If a child of the node has no entry in the dictionary, or a
             resulting weight is not finite and strictly positive.
     """
-    _check_children_have_weights(node, dict_weights)
+    _check_children_have_weights(node, factors)
     plan: List[Tuple[WeightedNode, float]] = []
     for child in node.children:
-        factor = dict_weights[child.name]
+        factor = factors[child.name]
         _check_weight(factor, child.path_name)
         if child.weight is None:
             log.warning(

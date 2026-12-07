@@ -143,3 +143,24 @@ class TestNoPartialModification:
         modify.mul_weight_by_name(root, dict(x=2, y=2))
         modify.mul_children_weights(root, dict(x=0.5, y=0.5))
         assert [child.weight for child in root.children] == [2, 3]
+
+
+class TestMultiplicationFactorsAreNamedFactors:
+    def test_by_name(self):
+        root = bash_to_tree("a/{x,y}")
+        modify.set_weight_by_name(root, dict(x=2, y=3))
+        modify.mul_weight_by_name(root, factors=dict(x=2, y=1))
+        assert [child.weight for child in root.children] == [4, 3]
+
+    def test_by_children(self):
+        root = bash_to_tree("a/{x,y}")
+        modify.set_children_weights(root, dict_weights=dict(x=2, y=3))
+        modify.mul_children_weights(root, factors=dict(x=2, y=1))
+        assert [child.weight for child in root.children] == [4, 3]
+
+    def test_the_old_name_is_gone_for_the_multiplications_only(self):
+        root = bash_to_tree("a/{x,y}")
+        with pytest.raises(TypeError):
+            modify.mul_weight_by_name(root, dict_weights=dict(x=2))
+        with pytest.raises(TypeError):
+            modify.mul_children_weights(root, dict_weights=dict(x=2, y=2))
