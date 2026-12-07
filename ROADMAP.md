@@ -48,8 +48,8 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 ## 7. README
 
-- [ ] Write `README.md`: purpose, install (including the `polars` extra), a quickstart based on `example/example.py`, configuration basics, badges (CI, coverage, PyPI, Python versions), links to the docs and the changelog.
-- [ ] Set it as `readme` in `pyproject.toml` so it renders on PyPI.
+- [x] Write `README.md`: purpose, install (including the `polars` extra), a quickstart based on `example/example.py`, configuration basics, badges (CI, coverage, PyPI, Python versions), links to the docs and the changelog.
+- [x] Set it as `readme` in `pyproject.toml` so it renders on PyPI.
 
 ## 8. Documentation
 
