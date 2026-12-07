@@ -1,12 +1,8 @@
 import pandas as pd
 import pytest
+from bigtree import add_dict_to_tree_by_path, find_name, preorder_iter
 
-from scoringtree import (
-    add_dict_to_tree_by_path,
-    bash_to_tree,
-    find_name,
-    preorder_iter,
-)
+from scoringtree import bash_to_tree
 from scoringtree.tree.export import print_tree
 from scoringtree.tree.weightednode import WeightedNode
 

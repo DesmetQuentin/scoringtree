@@ -1,6 +1,7 @@
 import pytest
+from bigtree import find_full_path
 
-from scoringtree import bash_to_tree, dict_to_tree, find_full_path
+from scoringtree import bash_to_tree, dict_to_tree
 from scoringtree.tree import modify
 
 

@@ -5,8 +5,9 @@ from pathlib import Path
 import pandas as pd
 import polars as pl
 import pytest
+from bigtree import find_full_path, preorder_iter
 
-from scoringtree import WeightedNode, find_full_path, preorder_iter
+from scoringtree import WeightedNode
 from scoringtree.tree import construct
 
 from .bigtree_assertions import (

@@ -1,4 +1,6 @@
-from scoringtree import bash_to_tree, find_full_path
+from bigtree import find_full_path
+
+from scoringtree import bash_to_tree
 from scoringtree.tree import search
 
 

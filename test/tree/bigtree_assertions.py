@@ -1,6 +1,6 @@
 """Assertion functions copied (except with some adjustments) from bigtree's tests."""
 
-from scoringtree import preorder_iter
+from bigtree import preorder_iter
 
 
 def assert_tree_structure_basenode_root(root):
