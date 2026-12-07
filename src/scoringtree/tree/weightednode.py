@@ -2,7 +2,18 @@ import copy
 import logging
 import math
 import numbers
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeVar, Union, cast
+from typing import (
+    Any,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    TypeVar,
+    Union,
+    cast,
+)
 
 import numpy as np
 import pandas as pd
@@ -197,7 +208,7 @@ class WeightedNode(Node):
         self._data = _to_series(value, self.path_name)
 
     def describe(
-        self, exclude_attributes: Optional[List[str]] = None, exclude_prefix: str = ""
+        self, exclude_attributes: Iterable[str] = (), exclude_prefix: str = ""
     ) -> List[Tuple[str, Any]]:
         """Gets node information sorted by attribute name, including weight and data.
 
@@ -212,7 +223,7 @@ class WeightedNode(Node):
         Returns:
             A list of (name, value) tuples sorted by name.
         """
-        exclude_attributes = exclude_attributes or []
+        exclude_attributes = list(exclude_attributes)
         attributes = dict(super().describe(exclude_attributes, exclude_prefix))
         for name, value in (("weight", self._weight), ("data", self._data)):
             if name not in exclude_attributes and not (
@@ -224,7 +235,7 @@ class WeightedNode(Node):
         attributes.pop("_weight", None)
         return sorted(attributes.items(), key=lambda item: item[0])
 
-    def set_attrs(self, attrs: Dict[str, Any]) -> None:
+    def set_attrs(self, attrs: Mapping[str, Any]) -> None:
         """Sets node attributes, as bigtree's helpers do when they build trees.
 
         bigtree writes straight into the instance dictionary, which would bypass
