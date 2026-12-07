@@ -6,6 +6,8 @@ From 2.0.0, the project follows [Semantic Versioning](https://semver.org/spec/v2
 
 ## Unreleased
 
+## 2.0.0 - 2026-12-07
+
 First public release.
 
 ## 1.10.5 - 2026-12-07
