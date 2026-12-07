@@ -29,7 +29,7 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 - [x] Revisit `bigtree>=0.20.1,<0.21` (coupled to bigtree internals): widen the range, or stop depending on those internals.
 - [x] Revisit `pandas<3` and the lower bounds (checked by the `lowest-direct` CI job).
-- [ ] Decide the supported Python range, and whether to add 3.14 to the CI matrix and the classifiers.
+- [x] Decide the supported Python range, and whether to add 3.14 to the CI matrix and the classifiers.
 
 ## 5. Test suite
 
@@ -37,7 +37,7 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 - [ ] Cover the two remaining gaps: `score/expression.py:69` and the `139->89` branch in `score/config.py`.
 - [ ] Enforce 100% line and branch coverage with `fail_under = 100`, excluding only lines that are justified in a comment.
 - [ ] Make the suite complete reliably: deterministic hypothesis settings in CI, no dependence on the network or leftover temporary files.
-- [ ] Green on the whole CI matrix (Linux 3.10-3.13, macOS, Windows, minimum versions).
+- [ ] Green on the whole CI matrix (Linux 3.11-3.14, macOS, Windows, minimum versions).
 
 ## 6. Packaging and PyPI
 
