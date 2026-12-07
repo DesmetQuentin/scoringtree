@@ -319,3 +319,24 @@ class TestExponentialBetaComesFromTheReference:
             config=config,
         )
         assert a.iloc[0] == pytest.approx(b.iloc[0])
+
+
+class TestBetaGrid:
+    @pytest.mark.parametrize(
+        "low, high, increment",
+        [(28.0, 30.0, 0.1), (1.0, 30.0, 0.01), (1.0, 2.0, 0.1), (3.14, 3.34, 0.01)],
+    )
+    def test_the_grid_never_goes_beyond_the_bounds(self, low, high, increment):
+        from scoringtree.score.score import _beta_grid
+
+        grid = _beta_grid(low, high, increment)
+        assert grid[0] == low
+        assert grid.max() <= high + 1e-12
+        assert grid.min() >= low
+        assert np.allclose(np.diff(grid), increment)
+
+    def test_the_grid_reaches_the_upper_bound_when_it_is_a_multiple(self):
+        from scoringtree.score.score import _beta_grid
+
+        assert _beta_grid(1.0, 30.0, 1.0)[-1] == pytest.approx(30.0)
+        assert len(_beta_grid(28.0, 30.0, 0.1)) == 21
