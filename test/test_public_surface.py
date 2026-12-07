@@ -100,3 +100,9 @@ def test_documented_expression_syntax_matches_the_allowed_one():
         assert f"'{name}'" in doc, name
     for name in sorted(expression._BUILTIN_FUNCTIONS):
         assert f"'{name}'" in doc, name
+
+
+def test_the_score_package_exports_all_its_errors():
+    for name in ("ConvergenceError", "ScoringTreeError", "ValidationError"):
+        assert name in scoringtree.score.__all__
+        assert getattr(scoringtree.score, name) is getattr(scoringtree, name)
