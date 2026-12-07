@@ -17,8 +17,8 @@ T = TypeVar("T", bound=WeightedNode)
 
 
 def dataframe_to_data(
+    tree: T,
     df: pd.DataFrame,
-    root: T,
     *,
     data_type: Optional[Union[Callable[[str], str], str]] = None,
 ) -> None:
@@ -26,8 +26,8 @@ def dataframe_to_data(
     Populate tree nodes with data from a DataFrame.
 
     Args:
+        tree (WeightedNode): The root node of the tree.
         df (pd.DataFrame): DataFrame where each column corresponds to a tree node's path.
-        root (WeightedNode): The root node of the tree.
         data_type (Optional[Union[Callable[[str], Any], Any]]): A callable or a value
             to set the `data_type` attribute of the nodes. If callable, it is applied
             to each column name to derive the `data_type`. If `None`, `data_type` is not set.
@@ -36,19 +36,19 @@ def dataframe_to_data(
         None
     """
     for path in df.columns:
-        if find_path(root, path) is None:
+        if find_path(tree, path) is None:
             log.warning(f"Column '{path}' does not correspond to any node.")
             log.warning("This column is ignored.")
             continue
-        find_path(root, path).data = df[path]
+        find_path(tree, path).data = df[path]
         if callable(data_type):
-            find_path(root, path).data_type = data_type(path)
+            find_path(tree, path).data_type = data_type(path)
         elif data_type is not None:
-            find_path(root, path).data_type = data_type
+            find_path(tree, path).data_type = data_type
 
 
 def data_to_dataframe(
-    root: T,
+    tree: T,
     *,
     fill_nan: bool = False,
     **kwargs,
@@ -57,7 +57,7 @@ def data_to_dataframe(
     Convert tree node data to a pandas DataFrame.
 
     Args:
-        root (WeightedNode): The root node of the tree.
+        tree (WeightedNode): The root node of the tree.
         fill_nan (bool): Whether to create NaN-filled columns for nodes with no data.
         **kwargs: Additional arguments passed to `preorder_iter`.
 
@@ -66,7 +66,7 @@ def data_to_dataframe(
         and the data of the node is used as the column values.
     """
     series = []
-    for node in preorder_iter(root, **kwargs):
+    for node in preorder_iter(tree, **kwargs):
         if node.data is None:
             log.info(f"Node '{node.path_name}' does not have data.")
 

@@ -325,7 +325,7 @@ def compute_leaf_scores(
 
 
 def compute_scores(
-    root: T,
+    tree: T,
     *,
     scale_ensemble: Optional[T] = None,
     on_perfect: Literal["raise", "one"] = "raise",
@@ -338,7 +338,7 @@ def compute_scores(
     For non-leaf nodes, it aggregates the scores of its children.
 
     Args:
-        root (T): The root node of the tree.
+        tree (T): The root node of the tree.
         scale_ensemble (T, optional): A tree holding the data of a scaling
             ensemble on leaves at the same paths. When given, each leaf is
             scored on the scale of that ensemble's data (see
@@ -361,7 +361,7 @@ def compute_scores(
     """
     config = get_default_config() if config is None else config
 
-    source = root
+    source = tree
     root = source.copy()
     root.empty_data()
 

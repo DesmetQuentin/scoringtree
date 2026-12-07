@@ -30,7 +30,7 @@ class TestDataframeToData:
         root = sample_root()
         df = sample_df()
 
-        io.dataframe_to_data(df, root)
+        io.dataframe_to_data(root, df)
 
         assert root.data.equals(pd.Series([1, 2, 3]))
         assert root.data_type == "A simple series"
@@ -44,7 +44,7 @@ class TestDataframeToData:
         root = sample_root()
         df = sample_df(mismatch=True)
 
-        io.dataframe_to_data(df, root)
+        io.dataframe_to_data(root, df)
 
         assert find_path(root, "a/b").data.equals(pd.Series([0, 0, 0]))
         assert find_path(root, "a/b").data_type == "A zero series"
@@ -54,7 +54,7 @@ class TestDataframeToData:
         root = sample_root()
         df = sample_df()
 
-        io.dataframe_to_data(df, root, data_type=lambda path: path[0] + path[-1])
+        io.dataframe_to_data(root, df, data_type=lambda path: path[0] + path[-1])
 
         assert root.data_type == "A simple series"
         assert find_path(root, "a/b").data_type == "ab"
@@ -65,7 +65,7 @@ class TestDataframeToData:
         root = sample_root()
         df = sample_df()
 
-        io.dataframe_to_data(df, root, data_type="type")
+        io.dataframe_to_data(root, df, data_type="type")
 
         assert root.data_type == "A simple series"
         assert find_path(root, "a/b").data_type == "type"
