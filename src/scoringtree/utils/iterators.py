@@ -27,7 +27,7 @@ def alongdepth_iter(node: T, *, depth: int = 2) -> Iterator[T]:
     Yields:
         Nodes at the specified 'depth' in pre-order.
 
-    Example:
+    Examples:
         >>> from scoringtree import alongdepth_iter, bash_to_tree
         >>> root = bash_to_tree("A/{B/D,C/{E,F}}")
         >>> [node.name for node in alongdepth_iter(root, depth=3)]
