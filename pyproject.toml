@@ -9,7 +9,7 @@ description = "Score computation with tree-structured data for Python."
 readme = "README.md"
 authors = [{ name = "Quentin Desmet", email = "desmetque@gmail.com" }]
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES"]
 requires-python = ">=3.11"
 keywords = ["score", "tree", "metrics", "aggregation", "evaluation", "data-analysis"]
 classifiers = [
