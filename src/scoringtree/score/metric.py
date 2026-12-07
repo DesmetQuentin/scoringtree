@@ -95,6 +95,11 @@ class Metric:
                 raise ValidationError(
                     f"Provided 'bounds' ({bounds}) for metric '{self.name}' cannot hold NaN."
                 )
+        if lower == math.inf or upper == -math.inf:
+            raise ValidationError(
+                f"Provided 'bounds' ({bounds}) for metric '{self.name}' leave no valid value "
+                "(the lower bound cannot be +inf nor the upper bound -inf)."
+            )
         if lower is not None and upper is not None and upper <= lower:
             raise ValidationError(
                 f"Provided 'bounds' ({bounds}) for metric '{self.name}' inconsistent (lower bound is needed first)."
