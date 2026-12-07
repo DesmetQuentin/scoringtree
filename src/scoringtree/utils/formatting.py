@@ -1,3 +1,8 @@
+"""Formatting helpers, used internally (nothing is public here)."""
+
+__all__: list[str] = []
+
+
 def _format_weight(value: float) -> str:
     """
     Formats a float value into a string based on its decimal precision.
