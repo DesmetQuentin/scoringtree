@@ -1,0 +1,4 @@
+# The sdist ships what the test suite needs, so it can be tested on its own
+graft test
+graft example
+global-exclude __pycache__ *.py[cod]
