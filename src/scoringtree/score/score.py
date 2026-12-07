@@ -472,7 +472,9 @@ def compute_scores(
             root names may differ; the ensemble of a whole tree may also serve one
             of its subtrees). When given, each leaf is
             scored on the scale of that ensemble's data (see
-            `compute_leaf_scores`).
+            `compute_leaf_scores`). Note that with a nonzero
+            'tolerance_parameter', the score of a leaf still depends on the best
+            value among the data of that leaf (see `ScoringConfig`).
         on_perfect ("raise" or "one", optional): Whether to refuse leaves holding
             a perfect ensemble ("raise", the default) or to score them 1 ("one",
             see `compute_leaf_scores`).
