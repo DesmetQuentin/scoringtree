@@ -123,3 +123,42 @@ class TestTreesWithoutData:
         frame = io.data_to_dataframe(root, fill_nan=True)
         assert set(frame.dtypes) == {pd.Series([1.0]).dtype}
         assert frame["/a/c"].isna().all()
+
+
+class TestColumnsAreMatchedByWholePath:
+    def test_a_column_does_not_match_the_end_of_another_path(self):
+        root = bash_to_tree("a/{ab,c}")
+        frame = pd.DataFrame({"b": [1.0, 2.0]})
+        io.dataframe_to_data(root, frame)
+        assert find_path(root, "a/ab").data is None
+
+    def test_paths_with_and_without_the_leading_separator(self):
+        root = bash_to_tree("a/{b,c}")
+        frame = pd.DataFrame({"/a/b": [1.0], "a/c": [2.0]})
+        io.dataframe_to_data(root, frame)
+        assert find_path(root, "a/b").data.tolist() == [1.0]
+        assert find_path(root, "a/c").data.tolist() == [2.0]
+
+    def test_round_trip_with_data_to_dataframe(self):
+        root = bash_to_tree("a/{b,c}")
+        for node, value in zip(root.children, (1.0, 2.0), strict=True):
+            node.data = [value]
+        frame = io.data_to_dataframe(root)
+        other = bash_to_tree("a/{b,c}")
+        io.dataframe_to_data(other, frame)
+        assert [child.data.tolist() for child in other.children] == [[1.0], [2.0]]
+
+    def test_a_failing_data_type_callable_assigns_nothing(self):
+        import pytest
+
+        root = bash_to_tree("a/{b,c}")
+        frame = pd.DataFrame({"a/b": [1.0], "a/c": [2.0]})
+
+        def data_type(path):
+            if path == "a/c":
+                raise RuntimeError("no type")
+            return "MB"
+
+        with pytest.raises(RuntimeError):
+            io.dataframe_to_data(root, frame, data_type=data_type)
+        assert [(c.data, c.data_type) for c in root.children] == [(None, None)] * 2
