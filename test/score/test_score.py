@@ -663,3 +663,20 @@ class TestSmallResultDetails:
         with np.errstate(divide="ignore"):
             with pytest.raises(ValidationError, match=r"data \[0.0, 2.0\]"):
                 score.compute_leaf_scores([0.0, 2.0], metric, scale_ensemble=[1.5, 2.0])
+
+
+class TestWrongArgumentTypes:
+    def test_a_metric_name_is_not_a_metric(self):
+        with pytest.raises(TypeError, match="must be a Metric"):
+            score.compute_leaf_scores([-1.0, -2.0], "MB")
+
+    def test_a_plain_bigtree_node_is_not_a_scorable_tree(self):
+        from bigtree import Node
+
+        with pytest.raises(TypeError, match="WeightedNode"):
+            score.compute_scores(Node("a"))
+
+    def test_the_ensemble_must_be_a_tree_too(self):
+        root = bash_to_tree("a/b")
+        with pytest.raises(TypeError, match="scale_ensemble"):
+            score.compute_scores(root, scale_ensemble=[-1.0])
