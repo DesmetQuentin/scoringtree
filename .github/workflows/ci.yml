@@ -40,6 +40,7 @@ jobs:
             python-version: "3.12"
     env:
       PYTHONUTF8: "1"
+      HYPOTHESIS_PROFILE: ci
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -51,6 +52,8 @@ jobs:
   lowest-direct:
     name: test (minimum dependency versions)
     runs-on: ubuntu-latest
+    env:
+      HYPOTHESIS_PROFILE: ci
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
