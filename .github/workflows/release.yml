@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # A manual run is the release dry run: it publishes to TestPyPI only
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,6 +14,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   check-version:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -19,7 +22,24 @@ jobs:
       - name: Check that the tag matches the package version
         run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
 
+  publish-testpypi:
+    if: github.event_name == 'workflow_dispatch'
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write # PyPI Trusted Publishing (OIDC): no API token to store
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
   publish:
+    if: github.event_name == 'push'
     needs: [ci, check-version]
     runs-on: ubuntu-latest
     environment: pypi
@@ -33,6 +53,7 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github-release:
+    if: github.event_name == 'push'
     needs: publish
     runs-on: ubuntu-latest
     permissions:
