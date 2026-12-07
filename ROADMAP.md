@@ -37,7 +37,7 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 - [x] Cover the remaining gaps in line and branch coverage.
 - [x] Enforce 100% line and branch coverage with `fail_under = 100`, excluding only lines that are justified in a comment.
 - [x] Make the suite complete reliably: deterministic hypothesis settings in CI, no dependence on the network or leftover temporary files.
-- [ ] Green on the whole CI matrix (Linux 3.11-3.14, macOS, Windows, minimum versions).
+- [x] Green on the whole CI matrix (Linux 3.11-3.14, macOS, Windows, minimum versions).
 
 ## 6. Packaging and PyPI
 
