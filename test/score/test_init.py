@@ -3,7 +3,7 @@ import tempfile
 
 import yaml
 
-from scoringtree.score import configure
+from scoringtree.score import configure_scoring
 
 
 class TestConfigure:
@@ -16,4 +16,4 @@ class TestConfigure:
             }
             with open(fn, "w") as f:
                 yaml.dump(config_dict, f)
-            configure(yaml_file=fn, reset=True)
+            configure_scoring(yaml_file=fn, reset=True)
