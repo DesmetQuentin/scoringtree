@@ -81,7 +81,7 @@ for leaf in tree.leaves:
 
 """4. Configures and computes the scores"""
 st.configure_scoring()
-# st.configure_scoring("config_metrics.yaml")
+# st.configure_scoring(Path(__file__).parent / "config_metrics.yaml")
 
 tree_scores = st.compute_scores(tree)
 
