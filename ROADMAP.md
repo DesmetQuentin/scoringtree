@@ -53,10 +53,10 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 ## 8. Documentation
 
-- [ ] Set up MkDocs Material with mkdocstrings (a `docs` dependency group, `mkdocs.yml`, a `make docs` target).
-- [ ] Write the pages: getting started, concepts (trees, weights, metrics, scoring profiles), configuration reference (`ScoringConfig`, the allowed expression subset), errors (`ConvergenceError`).
-- [ ] Generate the API reference from the docstrings.
-- [ ] Add a CI workflow: build with `--strict` on pull requests, deploy to GitHub Pages from `master`.
+- [x] Set up Zensical (the successor of MkDocs Material) with mkdocstrings (a `docs` dependency group, `zensical.toml`, a `make docs` target).
+- [x] Write the pages: getting started, concepts (trees, weights, metrics, scoring profiles), configuration reference (`ScoringConfig`, the allowed expression subset), errors (`ConvergenceError`).
+- [x] Generate the API reference from the docstrings.
+- [x] Add a CI workflow: build with `--strict` on pull requests, deploy to GitHub Pages from `master`.
 
 ## 9. Changelog
 
