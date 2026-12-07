@@ -45,17 +45,32 @@ def _read_yaml(
         The two sections, empty if absent.
 
     Raises:
-        ValidationError: If the file holds any other section.
+        ValidationError: If the file is not a YAML mapping, holds any other section
+            than 'config' and 'metrics', or if a section is not a mapping.
     """
     with open(yaml_file, "r", encoding="utf-8") as file:
         data = yaml.safe_load(file) or {}
+    if not isinstance(data, dict):
+        raise ValidationError(
+            f"'{yaml_file}' must hold the mappings 'config' and 'metrics', "
+            f"not a {type(data).__name__}."
+        )
     unknown = set(data) - {"config", "metrics"}
     if unknown:
         raise ValidationError(
             f"Unknown section(s) {sorted(unknown)} in '{yaml_file}' "
             "(expected 'config' and 'metrics')."
         )
+    for section in ("config", "metrics"):
+        if data.get(section) is not None and not isinstance(data[section], dict):
+            raise ValidationError(
+                f"The section '{section}' of '{yaml_file}' must be a mapping, "
+                f"not a {type(data[section]).__name__}."
+            )
     return data.get("config") or {}, data.get("metrics") or {}
+
+
+_METRIC_KEYS = frozenset({"name", "bounds", "transform"})
 
 
 def _to_metrics(metrics: Mapping[str, Any]) -> Dict[str, Metric]:
@@ -63,7 +78,18 @@ def _to_metrics(metrics: Mapping[str, Any]) -> Dict[str, Metric]:
     result = {}
     for name, metric in metrics.items():
         if not isinstance(metric, Metric):
+            if metric is not None and not isinstance(metric, Mapping):
+                raise ValidationError(
+                    f"The metric '{name}' must be a Metric or a mapping with "
+                    f"{sorted(_METRIC_KEYS)}, not {metric!r}."
+                )
             specification = dict(metric or {})
+            unexpected = set(specification) - _METRIC_KEYS
+            if unexpected:
+                raise ValidationError(
+                    f"Unknown key(s) {sorted(unexpected)} for the metric '{name}' "
+                    f"(expected among {sorted(_METRIC_KEYS)})."
+                )
             specification.setdefault("name", name)
             metric = Metric(**specification)
         if metric.name != name:
@@ -82,7 +108,12 @@ def _check_real(key: str, value: Any) -> None:
         ValidationError: If the value is NaN or infinite.
     """
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
-        raise TypeError(f"Provided '{key}' ({value!r}) must be a real number.")
+        hint = (
+            " (YAML reads 1e-3 as a string: write 1.0e-3)"
+            if isinstance(value, str)
+            else ""
+        )
+        raise TypeError(f"Provided '{key}' ({value!r}) must be a real number{hint}.")
     if not math.isfinite(value):
         raise ValidationError(f"Provided '{key}' ({value}) must be finite.")
 
@@ -228,6 +259,8 @@ def _merge(
     file_metrics: Dict[str, Any] = {}
     if yaml_file is not None:
         file_config, file_metrics = _read_yaml(yaml_file)
+    if config is not None and not isinstance(config, Mapping):
+        raise TypeError(f"'config' must be a mapping, not {type(config).__name__}.")
     overrides = {**file_config, **(config or {})}
     _check_config_validity(file_config)
     _check_config_validity(overrides)

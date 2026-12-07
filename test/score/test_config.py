@@ -6,6 +6,7 @@ import pytest
 from scoringtree import (
     Metric,
     ScoringConfig,
+    ValidationError,
     bash_to_tree,
     compute_leaf_scores,
     compute_scores,
@@ -427,3 +428,39 @@ class TestDefaultConfiguration:
         cubic = compute_leaf_scores(data, metric)
         configure_scoring(config=dict(profile="linear"))
         assert not compute_leaf_scores(data, metric).equals(cubic)
+
+
+class TestMalformedYaml:
+    def _load(self, tmp_path, text):
+        path = tmp_path / "c.yaml"
+        path.write_text(text)
+        return ScoringConfig(path)
+
+    @pytest.mark.parametrize("text", ["hello", "- a\n- b\n", "3"])
+    def test_a_file_which_is_not_a_mapping(self, tmp_path, text):
+        with pytest.raises(ValidationError, match="must hold the mappings"):
+            self._load(tmp_path, text)
+
+    @pytest.mark.parametrize("text", ["config: [1, 2]", "metrics: foo", "config: 3"])
+    def test_a_section_which_is_not_a_mapping(self, tmp_path, text):
+        with pytest.raises(ValidationError, match="must be a mapping"):
+            self._load(tmp_path, text)
+
+    def test_a_metric_which_is_not_a_mapping(self, tmp_path):
+        with pytest.raises(ValidationError, match="metric 'X'"):
+            self._load(tmp_path, "metrics:\n  X: foo\n")
+
+    def test_a_metric_with_an_unknown_key(self, tmp_path):
+        with pytest.raises(ValidationError, match=r"\['bound'\].*'X'"):
+            self._load(tmp_path, "metrics:\n  X:\n    bound: [0, 1]\n")
+
+    def test_a_number_written_without_a_dot_hints_at_the_yaml_spelling(self, tmp_path):
+        with pytest.raises(TypeError, match="1.0e-3"):
+            self._load(tmp_path, "config:\n  tolerance_parameter: 1e-3\n")
+        assert self._load(
+            tmp_path, "config:\n  tolerance_parameter: 1.0e-3\n"
+        ).parameters["tolerance_parameter"] == pytest.approx(1e-3)
+
+    def test_config_argument_which_is_not_a_mapping(self):
+        with pytest.raises(TypeError, match="must be a mapping"):
+            ScoringConfig(config=[1, 2])
