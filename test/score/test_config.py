@@ -493,3 +493,29 @@ class TestBetaGridNeedsAnInteriorPoint:
 
     def test_defaults_are_valid(self):
         ScoringConfig()
+
+
+class TestUnreadableYaml:
+    def test_invalid_yaml_is_a_ValidationError(self, tmp_path):
+        path = tmp_path / "c.yaml"
+        path.write_text("config: {profile: [")
+        with pytest.raises(ValidationError, match="not valid YAML"):
+            ScoringConfig(path)
+
+    def test_a_file_which_is_not_utf8_is_a_ValidationError(self, tmp_path):
+        path = tmp_path / "c.yaml"
+        path.write_bytes(b"config: {profile: \xff\xfe}")
+        with pytest.raises(ValidationError, match="UTF-8"):
+            ScoringConfig(path)
+
+    def test_a_missing_file_stays_an_OSError(self, tmp_path):
+        with pytest.raises(OSError):
+            ScoringConfig(tmp_path / "missing.yaml")
+
+    def test_the_errors_are_ScoringTreeErrors(self, tmp_path):
+        from scoringtree import ScoringTreeError
+
+        path = tmp_path / "c.yaml"
+        path.write_text("config: {profile: [")
+        with pytest.raises(ScoringTreeError):
+            ScoringConfig(path)
