@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "scoringtree"
 version = "1.10.2"
 description = "Score computation with tree-structured data for Python."
+readme = "README.md"
 authors = [{ name = "Quentin Desmet", email = "desmetque@gmail.com" }]
 license = "MIT"
 license-files = ["LICENSE"]
