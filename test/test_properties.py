@@ -33,7 +33,7 @@ def score_values(data, config):
     assume(largest == 0 or largest > 1e-6)
     scores = compute_leaf_scores(
         pd.Series(data),
-        Metric(),
+        Metric("MB"),
         raise_error=False,
         config=ScoringConfig(config=config),
     )

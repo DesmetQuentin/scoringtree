@@ -73,7 +73,7 @@ def test_numpy_warnings_still_work():
 
 def test_metric_refuses_arbitrary_code():
     with pytest.raises(ValueError, match="transform"):
-        Metric(transform="lambda x: __import__('os')")
+        Metric("m", transform="lambda x: __import__('os')")
 
 
 @pytest.mark.parametrize("key", ["exp_tuning_metric", "exp_metric_target"])

@@ -245,7 +245,7 @@ class TestScoringConfig:
 
     def test_two_configurations_give_independent_results(self):
         data = pd.Series([-0.2, -1.0, -1.8])
-        metric = Metric(transform=lambda x: x)
+        metric = Metric("m", transform=lambda x: x)
         cubic = ScoringConfig()
         linear = ScoringConfig(config=dict(profile="linear"))
         first = compute_leaf_scores(data, metric, config=cubic)
@@ -263,3 +263,15 @@ class TestScoringConfig:
         assert compute_scores(root, config=config).data is not None
         with pytest.raises(ValueError, match="/a/b.*mine"):
             compute_scores(root)
+
+
+@pytest.mark.parametrize(
+    "metrics",
+    [
+        {"a": Metric(name="b")},
+        {"a": dict(name="b", bounds=(0, None))},
+    ],
+)
+def test_metric_named_differently_from_its_key_raises_ValueError(metrics):
+    with pytest.raises(ValueError, match="'a'.*'b'"):
+        configure_scoring(metrics=metrics)
