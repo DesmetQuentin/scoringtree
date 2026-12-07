@@ -52,7 +52,7 @@ def str_to_tree(
     *,
     tree_prefix_list: Optional[List[str]] = None,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
-):
+) -> T:
     r"""Wraps bigtree's 'str_to_tree' function, with different defaults.
 
     --- From bigtree: Construct tree from tree string
@@ -1013,7 +1013,7 @@ def file_to_tree(
 
 
 def dir_to_tree(
-    root_path: str,
+    root_path: Union[str, os.PathLike],
     *,
     duplicate_name_allowed: bool = True,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
@@ -1043,7 +1043,7 @@ def dir_to_tree(
             subdirectories gives a tree of one node.
     """
 
-    def tree_dir_to_list(root_path: str) -> List[str]:
+    def tree_dir_to_list(root_path: Union[str, os.PathLike]) -> List[str]:
         """Reads a directory structure recursively and returns a list of relative paths.
 
         Args:

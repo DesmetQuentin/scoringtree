@@ -1,7 +1,8 @@
 import math
 import numbers
+import os
 from types import MappingProxyType
-from typing import Any, Dict, Mapping, Optional, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple, Union
 
 import yaml
 
@@ -32,7 +33,9 @@ def _default_metrics() -> Dict[str, Metric]:
     }
 
 
-def _read_yaml(yaml_file: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+def _read_yaml(
+    yaml_file: Union[str, os.PathLike],
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Reads the 'config' and 'metrics' sections of a YAML file.
 
     Args:
@@ -55,7 +58,7 @@ def _read_yaml(yaml_file: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     return data.get("config") or {}, data.get("metrics") or {}
 
 
-def _to_metrics(metrics: Dict[str, Any]) -> Dict[str, Metric]:
+def _to_metrics(metrics: Mapping[str, Any]) -> Dict[str, Metric]:
     """Builds Metric objects from the entries given as dictionaries."""
     result = {}
     for name, metric in metrics.items():
@@ -213,9 +216,9 @@ def _check_compatibility(parameters: Mapping[str, Any]) -> None:
 def _merge(
     parameters: Mapping[str, Any],
     metrics: Mapping[str, Metric],
-    yaml_file: Optional[str],
-    config: Optional[Dict[str, Any]],
-    new_metrics: Optional[Dict[str, Any]],
+    yaml_file: Optional[Union[str, os.PathLike]],
+    config: Optional[Mapping[str, Any]],
+    new_metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]],
 ) -> Tuple[Dict[str, Any], Dict[str, Metric]]:
     """Overrides parameters and metrics, first from the file, then from the arguments.
 
@@ -265,10 +268,10 @@ class ScoringConfig:
 
     def __init__(
         self,
-        yaml_file: Optional[str] = None,
+        yaml_file: Optional[Union[str, os.PathLike]] = None,
         *,
-        config: Optional[Dict[str, Any]] = None,
-        metrics: Optional[Dict[str, Any]] = None,
+        config: Optional[Mapping[str, Any]] = None,
+        metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]] = None,
     ) -> None:
         """Creates a configuration from the defaults and the given overrides.
 
@@ -304,10 +307,10 @@ class ScoringConfig:
 
     def replace(
         self,
-        yaml_file: Optional[str] = None,
+        yaml_file: Optional[Union[str, os.PathLike]] = None,
         *,
-        config: Optional[Dict[str, Any]] = None,
-        metrics: Optional[Dict[str, Any]] = None,
+        config: Optional[Mapping[str, Any]] = None,
+        metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]] = None,
     ) -> "ScoringConfig":
         """Returns a copy with some parameters and metrics overridden.
 
@@ -382,10 +385,10 @@ def get_default_config() -> ScoringConfig:
 
 
 def configure_scoring(
-    yaml_file: Optional[str] = None,
+    yaml_file: Optional[Union[str, os.PathLike]] = None,
     *,
-    config: Optional[Dict[str, Any]] = None,
-    metrics: Optional[Dict[str, Any]] = None,
+    config: Optional[Mapping[str, Any]] = None,
+    metrics: Optional[Mapping[str, Union[Metric, Mapping[str, Any]]]] = None,
     reset: bool = False,
 ) -> None:
     """Modifies the default scoring configuration.
