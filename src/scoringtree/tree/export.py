@@ -37,7 +37,7 @@ def print_tree(
 
     - Able to select which node to print from, resulting in a subtree, using 'node_name_or_path'
     - Able to customize for maximum depth to print, using 'max_depth'
-    - Able to choose which attributes to show or show all attributes, using 'attr_name_filter' and 'all_attrs'
+    - Able to choose which attributes to show or show all attributes, using 'attr_list' and 'all_attrs'
     - Able to omit showing of attributes if it is null, using 'attr_omit_null'
     - Able to customize open and close brackets if attributes are shown, using 'attr_bracket'
     - Able to customize style, to choose from str
@@ -135,8 +135,6 @@ def print_tree(
         ╚══ c
 
     ---
-
-    TODO: Adapt to scoringtree
 
     Args:
         tree (Node): tree to print
