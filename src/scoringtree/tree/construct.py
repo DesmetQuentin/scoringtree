@@ -4,7 +4,18 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    List,
+    Optional,
+    Tuple,
+    Type,
+    TypeVar,
+    Union,
+    overload,
+)
 
 import pandas as pd
 from bigtree import Node
@@ -47,6 +58,23 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=Node)
 
 
+@overload
+def str_to_tree(
+    tree_string: str,
+    *,
+    tree_prefix_list: Optional[List[str]] = None,
+) -> WeightedNode: ...
+
+
+@overload
+def str_to_tree(
+    tree_string: str,
+    *,
+    tree_prefix_list: Optional[List[str]] = None,
+    node_type: Type[T],
+) -> T: ...
+
+
 def str_to_tree(
     tree_string: str,
     *,
@@ -87,6 +115,25 @@ def str_to_tree(
         tree_prefix_list=tree_prefix_list or [],
         node_type=node_type,
     )
+
+
+@overload
+def list_to_tree(
+    paths: List[str],
+    *,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+) -> WeightedNode: ...
+
+
+@overload
+def list_to_tree(
+    paths: List[str],
+    *,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+    node_type: Type[T],
+) -> T: ...
 
 
 def list_to_tree(
@@ -145,6 +192,20 @@ def list_to_tree(
     )
 
 
+@overload
+def list_to_tree_by_relation(
+    relations: List[Tuple[str, str]],
+) -> WeightedNode: ...
+
+
+@overload
+def list_to_tree_by_relation(
+    relations: List[Tuple[str, str]],
+    *,
+    node_type: Type[T],
+) -> T: ...
+
+
 def list_to_tree_by_relation(
     relations: List[Tuple[str, str]],
     *,
@@ -190,6 +251,25 @@ def list_to_tree_by_relation(
         allow_duplicates=False,
         node_type=node_type,
     )
+
+
+@overload
+def dict_to_tree(
+    path_attrs: Dict[str, Any],
+    *,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+) -> WeightedNode: ...
+
+
+@overload
+def dict_to_tree(
+    path_attrs: Dict[str, Any],
+    *,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+    node_type: Type[T],
+) -> T: ...
 
 
 def dict_to_tree(
@@ -261,6 +341,25 @@ def dict_to_tree(
     )
 
 
+@overload
+def nested_dict_to_tree(
+    node_attrs: Dict[str, Any],
+    *,
+    name_key: str = "name",
+    child_key: str = "children",
+) -> WeightedNode: ...
+
+
+@overload
+def nested_dict_to_tree(
+    node_attrs: Dict[str, Any],
+    *,
+    name_key: str = "name",
+    child_key: str = "children",
+    node_type: Type[T],
+) -> T: ...
+
+
 def nested_dict_to_tree(
     node_attrs: Dict[str, Any],
     *,
@@ -320,6 +419,29 @@ def nested_dict_to_tree(
         child_key=child_key,
         node_type=node_type,
     )
+
+
+@overload
+def dataframe_to_tree(
+    data: pd.DataFrame,
+    *,
+    path_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+) -> WeightedNode: ...
+
+
+@overload
+def dataframe_to_tree(
+    data: pd.DataFrame,
+    *,
+    path_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+    node_type: Type[T],
+) -> T: ...
 
 
 def dataframe_to_tree(
@@ -403,6 +525,27 @@ def dataframe_to_tree(
     )
 
 
+@overload
+def dataframe_to_tree_by_relation(
+    data: pd.DataFrame,
+    *,
+    child_col: str = "",
+    parent_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+) -> WeightedNode: ...
+
+
+@overload
+def dataframe_to_tree_by_relation(
+    data: pd.DataFrame,
+    *,
+    child_col: str = "",
+    parent_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+    node_type: Type[T],
+) -> T: ...
+
+
 def dataframe_to_tree_by_relation(
     data: pd.DataFrame,
     *,
@@ -479,6 +622,29 @@ def dataframe_to_tree_by_relation(
         allow_duplicates=False,
         node_type=node_type,
     )
+
+
+@overload
+def polars_to_tree(
+    data: pl.DataFrame,
+    *,
+    path_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+) -> WeightedNode: ...
+
+
+@overload
+def polars_to_tree(
+    data: pl.DataFrame,
+    *,
+    path_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+    sep: str = "/",
+    duplicate_name_allowed: bool = True,
+    node_type: Type[T],
+) -> T: ...
 
 
 def polars_to_tree(
@@ -563,6 +729,27 @@ def polars_to_tree(
     )
 
 
+@overload
+def polars_to_tree_by_relation(
+    data: pl.DataFrame,
+    *,
+    child_col: str = "",
+    parent_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+) -> WeightedNode: ...
+
+
+@overload
+def polars_to_tree_by_relation(
+    data: pl.DataFrame,
+    *,
+    child_col: str = "",
+    parent_col: str = "",
+    attribute_cols: Optional[List[str]] = None,
+    node_type: Type[T],
+) -> T: ...
+
+
 def polars_to_tree_by_relation(
     data: pl.DataFrame,
     *,
@@ -642,6 +829,25 @@ def polars_to_tree_by_relation(
     )
 
 
+@overload
+def newick_to_tree(
+    tree_string: str,
+    *,
+    length_attr: str = "weight",
+    attr_prefix: str = "&&NHX:",
+) -> WeightedNode: ...
+
+
+@overload
+def newick_to_tree(
+    tree_string: str,
+    *,
+    length_attr: str = "weight",
+    attr_prefix: str = "&&NHX:",
+    node_type: Type[T],
+) -> T: ...
+
+
 def newick_to_tree(
     tree_string: str,
     *,
@@ -712,6 +918,23 @@ def newick_to_tree(
         attr_prefix=attr_prefix,
         node_type=node_type,
     )
+
+
+@overload
+def bash_to_tree(
+    bash_string: str,
+    *,
+    duplicate_name_allowed: bool = True,
+) -> WeightedNode: ...
+
+
+@overload
+def bash_to_tree(
+    bash_string: str,
+    *,
+    duplicate_name_allowed: bool = True,
+    node_type: Type[T],
+) -> T: ...
 
 
 def bash_to_tree(
@@ -818,6 +1041,35 @@ def _remove_comments(
         line_before_comment += "\n"
 
     return line_before_comment
+
+
+@overload
+def file_to_tree(
+    file_name: Union[str, os.PathLike],
+    *,
+    tree_format: str = "bash",
+    tree_format_kwargs: Optional[Dict[str, Any]] = None,
+    file_is_exploded: bool = True,
+    file_has_comments: bool = True,
+    encoding: str = "utf-8",
+    comment_char: str = "#",
+    quote_ph: str = "__QUOTE__",
+) -> WeightedNode: ...
+
+
+@overload
+def file_to_tree(
+    file_name: Union[str, os.PathLike],
+    *,
+    tree_format: str = "bash",
+    tree_format_kwargs: Optional[Dict[str, Any]] = None,
+    file_is_exploded: bool = True,
+    file_has_comments: bool = True,
+    encoding: str = "utf-8",
+    comment_char: str = "#",
+    quote_ph: str = "__QUOTE__",
+    node_type: Type[T],
+) -> T: ...
 
 
 def file_to_tree(
@@ -1010,6 +1262,23 @@ def file_to_tree(
         raise ValidationError(
             f"Provided 'tree_format' ({tree_format}) not in {tuple(['str', 'newick', 'bash'])}."
         )
+
+
+@overload
+def dir_to_tree(
+    root_path: Union[str, os.PathLike],
+    *,
+    duplicate_name_allowed: bool = True,
+) -> WeightedNode: ...
+
+
+@overload
+def dir_to_tree(
+    root_path: Union[str, os.PathLike],
+    *,
+    duplicate_name_allowed: bool = True,
+    node_type: Type[T],
+) -> T: ...
 
 
 def dir_to_tree(
