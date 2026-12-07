@@ -1,4 +1,4 @@
-from importlib.metadata import version
+from importlib.metadata import version as _version
 
 from .errors import ConvergenceError, ScoringTreeError, ValidationError
 from .score import (
@@ -6,9 +6,9 @@ from .score import (
     ScoringConfig,
     compute_leaf_scores,
     compute_scores,
+    configure_scoring,
     get_default_config,
 )
-from .score import configure as configure_scoring
 from .tree import (
     WeightedNode,
     bash_to_tree,
@@ -41,4 +41,46 @@ from .tree import (
 )
 from .utils import alongdepth_iter
 
-__version__ = version("scoringtree")
+__version__ = _version("scoringtree")
+
+__all__ = [
+    "__version__",
+    "ConvergenceError",
+    "Metric",
+    "ScoringConfig",
+    "ScoringTreeError",
+    "ValidationError",
+    "WeightedNode",
+    "alongdepth_iter",
+    "bash_to_tree",
+    "compute_leaf_scores",
+    "compute_scores",
+    "configure_scoring",
+    "contrib_by_child",
+    "contrib_by_depth",
+    "contrib_by_name",
+    "contrib_by_names",
+    "data_to_dataframe",
+    "dataframe_to_data",
+    "dataframe_to_tree",
+    "dataframe_to_tree_by_relation",
+    "dict_to_tree",
+    "dir_to_tree",
+    "file_to_tree",
+    "find_leaves",
+    "find_leaves_match_path",
+    "get_default_config",
+    "list_to_tree",
+    "list_to_tree_by_relation",
+    "match_path",
+    "mul_children_weights",
+    "mul_weight_by_name",
+    "nested_dict_to_tree",
+    "newick_to_tree",
+    "polars_to_tree",
+    "polars_to_tree_by_relation",
+    "print_tree",
+    "set_children_weights",
+    "set_weight_by_name",
+    "str_to_tree",
+]

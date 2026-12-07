@@ -381,7 +381,7 @@ def get_default_config() -> ScoringConfig:
     return _default_config
 
 
-def configure(
+def configure_scoring(
     yaml_file: Optional[str] = None,
     *,
     config: Optional[Dict[str, Any]] = None,
