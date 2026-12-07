@@ -3,6 +3,7 @@ import pickle
 
 import pytest
 
+from scoringtree import errors
 from scoringtree.score import metric
 
 
@@ -160,3 +161,20 @@ class TestMetricIsImmutableAndChecked:
     def test_lambda_transform_cannot_be_pickled(self):
         with pytest.raises((pickle.PicklingError, AttributeError)):
             pickle.dumps(metric.Metric("m", transform=lambda x: -abs(x)))
+
+
+class TestBoundsWithoutAnyValidValue:
+    @pytest.mark.parametrize(
+        "bounds",
+        [(float("inf"), None), (None, float("-inf")), (float("inf"), float("inf"))],
+    )
+    def test_refused(self, bounds):
+        with pytest.raises(errors.ValidationError):
+            metric.Metric("B", bounds=bounds)
+
+    @pytest.mark.parametrize(
+        "bounds",
+        [(float("-inf"), float("inf")), (None, float("inf")), (float("-inf"), None)],
+    )
+    def test_infinite_bounds_which_leave_room_are_fine(self, bounds):
+        assert metric.Metric("B", bounds=bounds).valid_data(0.0)
