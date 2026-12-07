@@ -303,12 +303,12 @@ class TestComputeScores:
         scores_sub = score.compute_scores(subset, scale_ensemble=ensemble)
         pd.testing.assert_series_equal(scores.data.iloc[[2, 5]], scores_sub.data)
 
-    def test_root_argument_is_named_as_documented(self, rng):
+    def test_tree_argument_is_named_as_documented(self, rng):
         root = bash_to_tree("a/{b,c}")
         for leaf in root.leaves:
             leaf.data = pd.Series(rng.uniform(-1, 1, size=5))
             leaf.data_type = "MB"
-        by_keyword = score.compute_scores(root=root)
+        by_keyword = score.compute_scores(tree=root)
         pd.testing.assert_series_equal(by_keyword.data, score.compute_scores(root).data)
 
     def test_scores_of_a_subtree_are_detached_from_the_tree(self, rng):
