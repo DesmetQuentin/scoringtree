@@ -4,7 +4,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, TypeVar
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union
 
 import pandas as pd
 from bigtree import Node
@@ -160,7 +160,7 @@ def list_to_tree_by_relation(
 
     Since tree is created from parent-child names, only names of leaf nodes may be repeated.
     Error will be thrown if names of intermediate nodes are repeated as there will be confusion.
-    This error can be ignored by setting 'allow_duplicates' to be True.
+    (In scoringtree, 'allow_duplicates' is always False and cannot be changed.)
 
     Examples:
         >>> from scoringtree import list_to_tree_by_relation
@@ -421,7 +421,7 @@ def dataframe_to_tree_by_relation(
 
     Since tree is created from parent-child names, only names of leaf nodes may be repeated.
     Error will be thrown if names of intermediate nodes are repeated as there will be confusion.
-    This error can be ignored by setting 'allow_duplicates' to be True.
+    (In scoringtree, 'allow_duplicates' is always False and cannot be changed.)
 
     'child_col' and 'parent_col' specify columns for child name and parent name to construct tree.
     'attribute_cols' specify columns for node attribute for child name.
@@ -581,7 +581,7 @@ def polars_to_tree_by_relation(
 
     Since tree is created from parent-child names, only names of leaf nodes may be repeated.
     Error will be thrown if names of intermediate nodes are repeated as there will be confusion.
-    This error can be ignored by setting 'allow_duplicates' to be True.
+    (In scoringtree, 'allow_duplicates' is always False and cannot be changed.)
 
     'child_col' and 'parent_col' specify columns for child name and parent name to construct tree.
     'attribute_cols' specify columns for node attribute for child name.
@@ -733,7 +733,7 @@ def bash_to_tree(
         └── c
 
     Args:
-        tree_string (str): Bash string to construct tree
+        bash_string (str): Bash string to construct tree
         duplicate_name_allowed (bool): indicator if nodes with duplicate 'Node' name is allowed, defaults to True
         node_type (Type[T]): node type of tree to be created, defaults to 'WeightedNode'
     """
@@ -821,7 +821,7 @@ def _remove_comments(
 
 
 def file_to_tree(
-    file_name: str,
+    file_name: Union[str, os.PathLike],
     *,
     tree_format: str = "bash",
     tree_format_kwargs: Optional[Dict[str, Any]] = None,
@@ -892,12 +892,14 @@ def file_to_tree(
         └── c
 
     Args:
-        file_name (str): The name of the file to read.
+        file_name (str or PathLike): The path of the file to read.
         tree_format (str): The format of the tree structure in the file.
         tree_format_kwargs (Dict[str, Any]): Additional keyword arguments for tree format.
         file_is_exploded (bool): Whether the file content is exploded. Defaults to True.
         file_has_comments (bool): Whether the file contains comments. Defaults to True.
+        encoding (str): The encoding of the file. Defaults to "utf-8".
         comment_char (str): The character used for comments. Defaults to "#".
+        quote_ph (str): Placeholder used internally to protect quoted sections from comment removal; must not appear in the file. Defaults to "__QUOTE__".
         node_type (Type[T]): Node type of tree to be created. Defaults to 'WeightedNode'.
 
     Returns:
@@ -908,7 +910,7 @@ def file_to_tree(
     """
 
     def tree_file_to_str(
-        file_name: str,
+        file_name: Union[str, os.PathLike],
         file_is_exploded: bool = True,
         file_has_comments: bool = True,
         encoding: str = "utf-8",
@@ -922,10 +924,12 @@ def file_to_tree(
         representation of the tree structure.
 
         Args:
-            file_name (str): The name of the file to read.
+            file_name (str or PathLike): The path of the file to read.
             file_is_exploded (bool): Whether the file content is exploded. Defaults to True.
             file_has_comments (bool): Whether the file contains comments. Defaults to True.
+            encoding (str): The encoding of the file. Defaults to "utf-8".
             comment_char (str): The character used for comments. Defaults to "#".
+            quote_ph (str): Placeholder protecting quoted sections while comments are removed. Defaults to "__QUOTE__".
 
         Returns:
             str: A preprocessed string representation of the tree structure.
