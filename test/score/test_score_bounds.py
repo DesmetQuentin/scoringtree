@@ -16,6 +16,7 @@ from scoringtree import (
     ConvergenceError,
     Metric,
     ScoringConfig,
+    ValidationError,
     bash_to_tree,
     compute_leaf_scores,
     compute_scores,
@@ -264,3 +265,57 @@ def test_random_scale_ensembles_never_give_more_than_1_exponential(
     scores = score(data, ensemble, "exponential", tolerance=tolerance)
     assume(scores is not None)
     assert_in_unit_interval(scores)
+
+
+class TestExponentialBetaComesFromTheReference:
+    """With a scale ensemble, beta is tuned on it: scores don't depend on the batch."""
+
+    REFERENCE = pd.Series([-1.0, -2.0, -3.0, -4.0, -5.0, -6.0])
+    METRIC = Metric("m", bounds=(None, 0), transform=lambda x: x)
+    CONFIG = ScoringConfig(config=dict(profile="exponential"))
+
+    def _score(self, data, reference=None):
+        return compute_leaf_scores(
+            data, self.METRIC, scale_ensemble=reference, config=self.CONFIG
+        )
+
+    def test_same_value_gets_the_same_score_in_different_batches(self):
+        a = self._score(pd.Series([-2.0, -3.0, -4.0]), self.REFERENCE)
+        b = self._score(pd.Series([-2.0, -5.0, -6.0]), self.REFERENCE)
+        assert a.iloc[0] == pytest.approx(b.iloc[0])
+
+    def test_score_of_one_value_is_the_same_alone_or_in_a_batch(self):
+        alone = self._score(pd.Series([-2.0]), self.REFERENCE)
+        batch = self._score(pd.Series([-2.0, -4.0, -6.0]), self.REFERENCE)
+        assert alone.iloc[0] == pytest.approx(batch.iloc[0])
+
+    def test_a_single_value_can_be_scored_on_a_reference(self):
+        # Alone, a single value has no spread: beta can only come from the reference
+        result = self._score(pd.Series([-3.0]), self.REFERENCE)
+        assert 0 < result.iloc[0] < 1
+
+    def test_scoring_the_reference_with_itself_equals_scoring_without_reference(self):
+        pd.testing.assert_series_equal(
+            self._score(self.REFERENCE, self.REFERENCE), self._score(self.REFERENCE)
+        )
+
+    def test_reference_without_spread_is_refused(self):
+        with pytest.raises(ValidationError, match="reference ensemble"):
+            self._score(pd.Series([-1.0, -2.0]), pd.Series([-2.0, -2.0]))
+
+    @pytest.mark.parametrize("profile", ["linear", "cubic"])
+    def test_other_profiles_were_already_independent_of_the_batch(self, profile):
+        config = ScoringConfig(config=dict(profile=profile))
+        a = compute_leaf_scores(
+            pd.Series([-2.0, -3.0]),
+            self.METRIC,
+            scale_ensemble=self.REFERENCE,
+            config=config,
+        )
+        b = compute_leaf_scores(
+            pd.Series([-2.0, -6.0]),
+            self.METRIC,
+            scale_ensemble=self.REFERENCE,
+            config=config,
+        )
+        assert a.iloc[0] == pytest.approx(b.iloc[0])
