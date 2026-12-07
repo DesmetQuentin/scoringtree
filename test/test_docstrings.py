@@ -83,7 +83,7 @@ def test_the_tolerance_really_depends_on_the_batch_but_zero_does_not():
     reference = pd.Series([-1.0, -2.0, -3.0, -4.0])
     for tolerance, same in ((0, True), (0.5, False)):
         config = ScoringConfig(
-            config=dict(profile="linear", tolerance_parameter=tolerance)
+            parameters=dict(profile="linear", tolerance_parameter=tolerance)
         )
         alone = compute_leaf_scores(
             [-2.0], metric, scale_ensemble=reference, config=config

@@ -79,7 +79,7 @@ def test_metric_refuses_arbitrary_code():
 @pytest.mark.parametrize("key", ["exp_tuning_metric", "exp_metric_target"])
 def test_configuration_refuses_arbitrary_code(key):
     with pytest.raises(ValueError, match=key):
-        configure_scoring(config={key: "lambda x: __import__('os')"}, reset=True)
+        configure_scoring(parameters={key: "lambda x: __import__('os')"}, reset=True)
 
 
 def test_example_configuration_strings_behave_as_plain_python():
