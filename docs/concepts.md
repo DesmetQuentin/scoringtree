@@ -79,7 +79,7 @@ A straight line: 1 at `Y = 0`, 0.5 at `Y = -1`, and 0 at `Y = -2` and below.
 
 ### Cubic (default)
 
-A cubic curve through the same three points. `cubic_steepness`, between 0 and 100, bends it:
+A cubic curve through the same three points. `cubic_steepness`, between 0 and 100, sets how steep it is at the extremes, near `Y = 0` and `Y = -2`: the higher the value, the more differences there weigh.
 
 | `cubic_steepness` | Shape                                                           |
 | ----------------- | --------------------------------------------------------------- |

@@ -223,8 +223,8 @@ def _apply_cubic_scoring(data: Series, config: ScoringConfig) -> Series:
     """Applies cubic scoring to the input data.
 
     The profile is a cubic polynomial centered on -1, where it equals 0.5. It is
-    0 at -2 and below, and 1 at 0. Its steepness around the center is set by the
-    'cubic_steepness' parameter.
+    0 at -2 and below, and 1 at 0. Its steepness at the extremes, near 0 and -2, is
+    set by the 'cubic_steepness' parameter: higher is steeper there.
 
     Args:
         data: The input pandas Series to be scored.
