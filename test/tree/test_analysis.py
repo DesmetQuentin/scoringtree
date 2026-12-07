@@ -77,3 +77,51 @@ class TestContribByNames:
 
     def test_a_tuple_of_names_is_accepted(self, root):
         assert set(analysis.contrib_by_names(root, ("b", "c"))) == {"b", "c"}
+
+
+class TestOnSubtrees:
+    """On a subtree, keys are the real path names and shares are within the subtree."""
+
+    @pytest.fixture
+    def sub(self):
+        root = dict_to_tree(
+            {
+                "r": {},
+                "r/a": {"weight": 1},
+                "r/b": {"weight": 3},
+                "r/a/x": {"weight": 1},
+                "r/a/y": {"weight": 3},
+                "r/a/y/z": {"weight": 1},
+            }
+        )
+        return root.children[0]
+
+    def test_contrib_by_child_uses_real_paths(self, sub):
+        assert analysis.contrib_by_child(sub) == pytest.approx(
+            {"/r/a/x": 0.25, "/r/a/y": 0.75}
+        )
+
+    def test_contrib_by_depth_is_absolute_like_alongdepth_iter(self, sub):
+        assert analysis.contrib_by_depth(sub, depth=3) == pytest.approx(
+            {"/r/a/x": 0.25, "/r/a/y": 0.75}
+        )
+        assert analysis.contrib_by_depth(sub, depth=2) == pytest.approx({"/r/a": 1.0})
+        assert analysis.contrib_by_depth(sub, depth=4) == pytest.approx(
+            {"/r/a/y/z": 0.75}
+        )
+        assert analysis.contrib_by_depth(sub, depth=1) == {}
+
+    def test_contrib_by_name_and_names_within_the_subtree(self, sub):
+        assert analysis.contrib_by_name(sub, "y") == pytest.approx(0.75)
+        assert analysis.contrib_by_name(sub, "b") == 0.0  # outside the subtree
+        result = analysis.contrib_by_names(sub, ["x", "z", "b"])
+        assert result == pytest.approx({"x": 0.25, "z": 0.75, "b": 0.0})
+
+    def test_the_whole_tree_gives_the_same_as_before(self, sub):
+        root = sub.parent
+        assert analysis.contrib_by_child(root) == pytest.approx(
+            {"/r/a": 0.25, "/r/b": 0.75}
+        )
+        assert analysis.contrib_by_depth(root, depth=3) == pytest.approx(
+            {"/r/a/x": 0.0625, "/r/a/y": 0.1875}
+        )
