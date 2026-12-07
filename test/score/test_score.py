@@ -16,7 +16,7 @@ from scoringtree.score import score
 
 class TestComputeLeafScores:
     def test_invalid_data_raises_ValueError(self):
-        metric = Metric(bounds=(1, 2))
+        metric = Metric("m", bounds=(1, 2))
         data = pd.Series([1, 2, 3])
         with pytest.raises(ValueError):
             score.compute_leaf_scores(data, metric)
@@ -98,25 +98,25 @@ class TestComputeLeafScores:
 
     def test_default_configuration_needs_no_setup(self, rng):
         data = pd.Series(rng.random(10))
-        scores = score.compute_leaf_scores(data, Metric())
+        scores = score.compute_leaf_scores(data, Metric("MB"))
         assert scores.between(0, 1).all()
 
     def test_linear(self, rng):
-        metric = Metric()
+        metric = Metric("MB")
         data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="linear"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
         assert scores.between(0, 1).all()
 
     def test_cubic(self, rng):
-        metric = Metric()
+        metric = Metric("MB")
         data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
         assert scores.between(0, 1).all()
 
     def test_exponential_convergence(self):
-        metric = Metric(bounds=(None, 0), transform=lambda x: x)
+        metric = Metric("m", bounds=(None, 0), transform=lambda x: x)
         # data = pd.Series(np.random.uniform(-2, 0, size=30))
         data = pd.Series(
             [
@@ -157,7 +157,7 @@ class TestComputeLeafScores:
         assert scores.between(0, 1).all()
 
     def test_exponential_divergence_raises_ConvergenceError(self):
-        metric = Metric(bounds=(None, 0), transform=lambda x: x)
+        metric = Metric("m", bounds=(None, 0), transform=lambda x: x)
         data = pd.Series([-2, 0], index=["p", "q"], name="values")
         configure_scoring(config=dict(profile="exponential"), reset=True)
         with pytest.raises(ConvergenceError) as error:
@@ -173,7 +173,7 @@ class TestComputeLeafScores:
         assert error.scores.to_list() == [1.0]
 
     def test_scale_ensemble_equal_to_data_changes_nothing(self, rng):
-        metric = Metric()
+        metric = Metric("MB")
         data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
@@ -181,7 +181,7 @@ class TestComputeLeafScores:
         pd.testing.assert_series_equal(scores, scores_scaled)
 
     def test_subset_on_given_scale_matches_ensemble(self, rng):
-        metric = Metric()
+        metric = Metric("MB")
         data = pd.Series(rng.random(10))
         configure_scoring(config=dict(profile="cubic"), reset=True)
         scores = score.compute_leaf_scores(data, metric)
@@ -191,13 +191,13 @@ class TestComputeLeafScores:
 
     def test_perfect_ensemble_is_refused_by_default(self):
         with pytest.raises(ValueError, match="Perfect ensemble"):
-            score.compute_leaf_scores(pd.Series([0.0, 0.0]), Metric())
+            score.compute_leaf_scores(pd.Series([0.0, 0.0]), Metric("MB"))
 
     @pytest.mark.parametrize("profile", ["cubic", "linear", "exponential"])
     def test_perfect_ensemble_scores_1_without_raise_error(self, profile):
         configure_scoring(config=dict(profile=profile), reset=True)
         scores = score.compute_leaf_scores(
-            pd.Series([0.0, 0.0]), Metric(), raise_error=False
+            pd.Series([0.0, 0.0]), Metric("MB"), raise_error=False
         )
         assert (scores == 1).all()
 
@@ -208,14 +208,14 @@ class TestComputeLeafScores:
         with pytest.raises(ValueError, match="Perfect scaling ensemble"):
             score.compute_leaf_scores(
                 pd.Series([0.0, 1.0]),
-                Metric(),
+                Metric("MB"),
                 scale_ensemble=pd.Series([0.0, 0.0]),
                 raise_error=raise_error,
             )
 
     def test_perfect_data_on_imperfect_scale_ensemble_scores_1(self):
         scores = score.compute_leaf_scores(
-            pd.Series([0.0, 0.0]), Metric(), scale_ensemble=pd.Series([0.0, 1.0])
+            pd.Series([0.0, 0.0]), Metric("MB"), scale_ensemble=pd.Series([0.0, 1.0])
         )
         assert scores.to_list() == pytest.approx([1, 1])
 
@@ -225,10 +225,10 @@ class TestComputeLeafScores:
             reset=True,
         )
         with pytest.raises(ValueError):
-            score.compute_leaf_scores(pd.Series([-1.0, -2.0]), Metric())
+            score.compute_leaf_scores(pd.Series([-1.0, -2.0]), Metric("MB"))
 
     def test_invalid_scale_ensemble_raises_ValueError(self):
-        metric = Metric(bounds=(1, 2))
+        metric = Metric("m", bounds=(1, 2))
         data = pd.Series([1, 2])
         with pytest.raises(ValueError):
             score.compute_leaf_scores(data, metric, scale_ensemble=pd.Series([1, 3]))

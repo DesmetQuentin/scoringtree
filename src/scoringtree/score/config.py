@@ -26,9 +26,9 @@ def _default_parameters() -> Dict[str, Any]:
 def _default_metrics() -> Dict[str, Metric]:
     """Returns the default metrics."""
     return {
-        "NSD": Metric(name="NSD", bounds=(0, None), transform=lambda x: -abs(x - 1)),
-        "CC": Metric(name="CC", bounds=(-1, 1), transform=lambda x: x - 1),
-        "MB": Metric(name="MB", bounds=(None, None), transform=lambda x: -abs(x)),
+        "NSD": Metric(name="NSD", bounds=(0, None), transform="lambda x: -abs(x - 1)"),
+        "CC": Metric(name="CC", bounds=(-1, 1), transform="lambda x: x - 1"),
+        "MB": Metric(name="MB", bounds=(None, None), transform="lambda x: -abs(x)"),
     }
 
 
@@ -63,6 +63,10 @@ def _to_metrics(metrics: Dict[str, Any]) -> Dict[str, Metric]:
             specification = dict(metric or {})
             specification.setdefault("name", name)
             metric = Metric(**specification)
+        if metric.name != name:
+            raise ValueError(
+                f"The metric given as '{name}' is named '{metric.name}': both must match."
+            )
         result[name] = metric
     return result
 

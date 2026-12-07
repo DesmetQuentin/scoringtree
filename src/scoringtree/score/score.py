@@ -246,9 +246,9 @@ def compute_leaf_scores(
     # - X < 0
     # - X increases with performance
     # - 0 corresponds to the ideal value
-    data = data.apply(metric.transform)
+    data = data.apply(metric.standardize)
     if scale_ensemble is not None:
-        scale_ensemble = scale_ensemble.apply(metric.transform)
+        scale_ensemble = scale_ensemble.apply(metric.standardize)
     for standardized in (data, scale_ensemble):
         if standardized is None:
             continue

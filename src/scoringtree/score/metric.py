@@ -1,62 +1,103 @@
-from typing import Any, Callable, Optional, Tuple
+import math
+import numbers
+from dataclasses import dataclass
+from typing import Callable, Optional, Tuple, Union, cast
 
 from .expression import compile_expression
 
 __all__ = ["Metric"]
 
+Bounds = Tuple[Optional[float], Optional[float]]
 
+
+@dataclass(frozen=True)
 class Metric:
-    """Represents a metric for evaluating performance."""
+    """Represents a metric for evaluating performance.
 
-    def __init__(
-        self,
-        name: str = "",
-        bounds: Tuple[Optional[float], Optional[float]] = (None, None),
-        transform: Any = lambda x: -abs(x),
-    ):
-        """Initializes a Metric object.
+    A metric is immutable and checked when it is created. It can be pickled as long
+    as its transform is a string (see 'compile_expression') or a function defined
+    at the top level of a module, not a lambda.
 
-        Attributes:
-            name (str): The name of the metric.
-            bounds (Tuple[Optional[float], Optional[float]]): A tuple defining the lower and upper bounds for valid metric values.
-                                                              A bound of None indicates no limit in that direction.
-            transform (Callable[[float], float]): A callable function, or a lambda written as a string (restricted, see 'compile_expression'), used to transform the metric's raw value.
+    Attributes:
+        name (str): The name of the metric. It names the 'data_type' of the leaves
+            to score with it.
+        bounds (Tuple[Optional[float], Optional[float]]): A pair defining the lower and upper bounds for valid metric values.
+            A bound of None indicates no limit in that direction.
+        transform (Callable[[float], float]): A callable function, or a lambda written as a string (restricted, see 'compile_expression'),
+            used to transform the metric's raw value into a standardized one. The result must be 0 or negative, increase with performance
+            and be 0 for the ideal value. After creation, a string is replaced by the function it compiles to.
 
-        Raises:
-            ValueError: If the provided bounds are invalid or the transform is not callable.
-        """
-        self.name = name
+    Raises:
+        TypeError: If the name is not a string, a bound is not a real number or None, or the transform is neither a string nor callable.
+        ValueError: If the name is empty, the bounds are not a pair or are inconsistent or NaN, or the transform string is rejected.
+    """
 
-        if len(bounds) != 2:
-            raise ValueError(
-                f"Provided 'bounds' ({bounds})" + f"for metric '{name}' is not a pair."
+    name: str
+    bounds: Bounds = (None, None)
+    transform: Union[str, Callable[[float], float]] = "lambda x: -abs(x)"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str):
+            raise TypeError(
+                f"The name of a metric must be a string, not {self.name!r}."
             )
-        if None not in bounds:
-            assert bounds[0] is not None
-            assert bounds[1] is not None
-            if bounds[1] <= bounds[0]:
-                raise ValueError(
-                    f"Provided 'bounds' ({bounds}) for metric '{name}' inconsistent (lower bound is needed first)."
-                )
-        self.bounds = bounds
+        if not self.name:
+            raise ValueError("The name of a metric cannot be empty.")
 
-        self.transform: Callable[[float], float]
-        # Determines if transform is a string or a callable
-        if isinstance(transform, str):
+        self._set("bounds", self._checked_bounds())
+
+        if isinstance(self.transform, str):
             try:
-                self.transform = compile_expression(transform)
+                self._set("transform", compile_expression(self.transform))
             except ValueError as e:
                 raise ValueError(
-                    f"Provided 'transform' ({transform}) for metric '{self.name}' "
+                    f"Provided 'transform' ({self.transform}) for metric '{self.name}' "
                     f"is rejected: {e}."
                 ) from e
-        elif callable(transform):
-            # If it's already a callable, stores it directly
-            self.transform = transform
-        else:
+        elif not callable(self.transform):
             raise TypeError(
-                f"Invalid type for provided 'transform' ({transform}) for metric '{name}' (must be a lambda string or a callable function)."
+                f"Invalid type for provided 'transform' ({self.transform}) for metric '{self.name}' (must be a lambda string or a callable function)."
             )
+
+    def _set(self, field: str, value: object) -> None:
+        """Assigns a field of the frozen instance, while it is being built."""
+        object.__setattr__(self, field, value)
+
+    def _checked_bounds(self) -> Bounds:
+        """Returns the bounds as a tuple, after checking them."""
+        bounds = self.bounds
+        if not isinstance(bounds, (tuple, list)) or len(bounds) != 2:
+            raise ValueError(
+                f"Provided 'bounds' ({bounds}) for metric '{self.name}' is not a pair."
+            )
+        lower, upper = bounds
+        for bound in bounds:
+            if bound is None:
+                continue
+            if isinstance(bound, bool) or not isinstance(bound, numbers.Real):
+                raise TypeError(
+                    f"Provided 'bounds' ({bounds}) for metric '{self.name}' must hold real numbers or None."
+                )
+            if math.isnan(bound):
+                raise ValueError(
+                    f"Provided 'bounds' ({bounds}) for metric '{self.name}' cannot hold NaN."
+                )
+        if lower is not None and upper is not None and upper <= lower:
+            raise ValueError(
+                f"Provided 'bounds' ({bounds}) for metric '{self.name}' inconsistent (lower bound is needed first)."
+            )
+        return (lower, upper)
+
+    def standardize(self, value: float) -> float:
+        """Transforms a raw value into a standardized one (0 or negative, 0 being ideal).
+
+        Args:
+            value (float): The raw value.
+
+        Returns:
+            float: The value returned by the transform of the metric.
+        """
+        return cast(Callable[[float], float], self.transform)(value)
 
     def valid_data(self, data: float) -> bool:
         """Checks if a data point is valid for this metric based on its bounds.
