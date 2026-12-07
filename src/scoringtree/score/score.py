@@ -129,6 +129,15 @@ def _is_perfect(data: Series) -> bool:
     return bool((data == 0).all())
 
 
+def _beta_grid(low: float, high: float, increment: float) -> np.ndarray:
+    """Lists the betas from 'low' to 'high' by 'increment', never beyond 'high'.
+
+    (np.arange can add a point past its end because of rounding errors.)
+    """
+    count = int(np.floor((high - low) / increment + 1e-9)) + 1
+    return low + increment * np.arange(count, dtype=float)
+
+
 def _apply_exponential_scoring(
     data: Series, config: ScoringConfig, reference: Optional[Series] = None
 ) -> Series:
@@ -168,9 +177,7 @@ def _apply_exponential_scoring(
     converged = True
 
     for iteration, beta_inc in enumerate(config.parameters["exp_beta_increments"]):
-        beta_iter = np.arange(
-            beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc, dtype=float
-        )
+        beta_iter = _beta_grid(beta_bounds[0], beta_bounds[1], beta_inc)
         # One row of scores per candidate beta
         score_mesh = beta_iter[:, np.newaxis] ** values[np.newaxis, :]
         metric_array = [tuning_metric(scores) for scores in score_mesh]
