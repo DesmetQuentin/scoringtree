@@ -2,7 +2,7 @@ import copy
 import logging
 import math
 import numbers
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeVar, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeVar, Union, cast
 
 import numpy as np
 import pandas as pd
@@ -396,13 +396,21 @@ class WeightedNode(Node):
 
         # Same labels in any order: they are all put in the order of the first child,
         # so that the result does not depend on how pandas aligns them
-        order = self.children[0].data.index
-        self.data = sum(
-            child.data.reindex(order) * child.rweight for child in self.children
-        )
+        all_data = [cast(pd.Series, child.data) for child in self.children]
+        order = all_data[0].index
+        weighted = [
+            data.reindex(order) * child.rweight
+            for data, child in zip(all_data, self.children, strict=True)
+        ]
+        self.data = sum(weighted[1:], start=weighted[0])
 
-    @Node.parent.setter  # type: ignore
-    def parent(self, new_parent: T) -> None:
+    @property
+    def parent(self) -> Optional["WeightedNode"]:  # type: ignore[override]
+        """Gets the parent node, None for a root."""
+        return Node.parent.fget(self)  # type: ignore
+
+    @parent.setter
+    def parent(self, new_parent: Optional["WeightedNode"]) -> None:
         """Sets the parent node and updates related properties."""
         # Resets the relative weight status for the node's current siblings.
         self._shut_down_siblings()
@@ -416,8 +424,13 @@ class WeightedNode(Node):
             sibling._rweight_ready = False
         self._rweight_ready = False
 
-    @Node.children.setter  # type: ignore
-    def children(self, new_children: list[T]) -> None:
+    @property
+    def children(self) -> Tuple["WeightedNode", ...]:  # type: ignore[override]
+        """Gets the children nodes, as a tuple."""
+        return Node.children.fget(self)  # type: ignore
+
+    @children.setter  # type: ignore[override]
+    def children(self, new_children: Sequence["WeightedNode"]) -> None:
         """Sets the children nodes and updates related properties."""
         # Resets the relative weight status for the node's current children.
         self._shut_down_children()
@@ -427,7 +440,7 @@ class WeightedNode(Node):
         # Resets the relative weight status for the node's new children.
         self._shut_down_children()
 
-    @children.deleter  # type: ignore
+    @children.deleter
     def children(self) -> None:
         """Detaches all the children, and resets their relative weights."""
         detached = list(self.children)
