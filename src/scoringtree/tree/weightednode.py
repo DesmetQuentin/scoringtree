@@ -47,6 +47,7 @@ class WeightedNode(Node):
     def __init__(
         self,
         name: str = "",
+        *,
         sep: str = "/",
         weight: Optional[float] = None,
         data: Any = None,

@@ -18,6 +18,7 @@ def _isnull(value: Any) -> bool:
 
 def print_tree(
     tree: T,
+    *,
     node_name_or_path: str = "",
     max_depth: int = 0,
     all_attrs: bool = False,

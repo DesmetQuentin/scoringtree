@@ -265,6 +265,7 @@ class ScoringConfig:
     def __init__(
         self,
         yaml_file: Optional[str] = None,
+        *,
         config: Optional[Dict[str, Any]] = None,
         metrics: Optional[Dict[str, Any]] = None,
     ) -> None:
@@ -303,6 +304,7 @@ class ScoringConfig:
     def replace(
         self,
         yaml_file: Optional[str] = None,
+        *,
         config: Optional[Dict[str, Any]] = None,
         metrics: Optional[Dict[str, Any]] = None,
     ) -> "ScoringConfig":
@@ -380,6 +382,7 @@ def get_default_config() -> ScoringConfig:
 
 def configure(
     yaml_file: Optional[str] = None,
+    *,
     config: Optional[Dict[str, Any]] = None,
     metrics: Optional[Dict[str, Any]] = None,
     reset: bool = False,

@@ -19,6 +19,7 @@ T = TypeVar("T", bound=WeightedNode)
 def dataframe_to_data(
     df: pd.DataFrame,
     root: T,
+    *,
     data_type: Optional[Union[Callable[[str], str], str]] = None,
 ) -> None:
     """
@@ -48,6 +49,7 @@ def dataframe_to_data(
 
 def data_to_dataframe(
     root: T,
+    *,
     fill_nan: bool = False,
     **kwargs,
 ) -> pd.DataFrame:

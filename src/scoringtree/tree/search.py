@@ -13,7 +13,7 @@ T = TypeVar("T", bound=Node)
 
 
 def find_leaves(
-    tree: T, condition: Optional[Callable[[T], bool]] = None
+    tree: T, *, condition: Optional[Callable[[T], bool]] = None
 ) -> Tuple[T, ...]:
     """Finds all leaf nodes in a tree that optionally match a given condition.
 
