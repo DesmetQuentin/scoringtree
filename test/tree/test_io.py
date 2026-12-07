@@ -108,3 +108,18 @@ class TestDataToDataframe:
             }
         )
         pd.testing.assert_frame_equal(df, expected)
+
+
+class TestTreesWithoutData:
+    def test_an_empty_dataframe_is_returned_when_no_node_has_data(self):
+        root = bash_to_tree("a/{b,c}")
+        frame = io.data_to_dataframe(root)
+        assert frame.empty
+        assert isinstance(frame, pd.DataFrame)
+
+    def test_columns_of_nodes_without_data_are_floats_with_fill_nan(self):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].data = [1.0, 2.0]
+        frame = io.data_to_dataframe(root, fill_nan=True)
+        assert set(frame.dtypes) == {pd.Series([1.0]).dtype}
+        assert frame["/a/c"].isna().all()

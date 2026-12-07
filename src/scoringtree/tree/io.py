@@ -72,7 +72,7 @@ def data_to_dataframe(
 
             if fill_nan:
                 log.info("Creating column with NaNs.")
-                series.append(pd.Series([], name=node.path_name))
+                series.append(pd.Series([], name=node.path_name, dtype=float))
 
             else:
                 log.info("This node is ignored.")
@@ -81,4 +81,6 @@ def data_to_dataframe(
 
         series.append(node.data.rename(node.path_name))
 
+    if not series:
+        return pd.DataFrame()
     return pd.concat(series, axis=1)
