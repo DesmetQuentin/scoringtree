@@ -291,6 +291,20 @@ class ScoringConfig:
     metrics and the parameters are not given as lambdas: strings (see
     the string expressions of 'Metric') are fine.
 
+    The parameters are:
+
+    - 'profile': 'linear', 'cubic' or 'exponential'.
+    - 'tolerance_parameter' (0 by default, in [0, 1)): shifts the standardized values
+      towards the ideal by that fraction of the distance of the best value
+      to the ideal, so that near-ideal values are not penalized. The best value
+      is taken from the data being scored, even with a scaling ensemble. That is
+      what keeps every score at or below 1, and it means that, unlike with the
+      default 0, a nonzero tolerance makes the score of a value depend on the
+      best value of the batch it is scored with.
+    - 'cubic_steepness' (0 to 100), and for the exponential profile
+      'exp_beta_bounds', 'exp_beta_increments', 'exp_tuning_metric' and
+      'exp_metric_target'.
+
     Attributes:
         parameters (Mapping[str, Any]): Read-only parameters of the scoring profiles.
         metrics (Mapping[str, Metric]): Read-only available metrics, by name.

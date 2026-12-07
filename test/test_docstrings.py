@@ -64,3 +64,31 @@ def test_documented_exceptions_include_the_ones_really_raised_by_leaf_scores():
         inspect.getdoc(scoringtree.WeightedNode.__init__) or ""
     )
     assert "tolerance_parameter" in doc
+
+
+def test_the_tolerance_dependence_on_the_batch_is_documented_where_users_look():
+    from scoringtree import ScoringConfig, compute_scores
+
+    for documented in (ScoringConfig, compute_scores):
+        doc = " ".join((inspect.getdoc(documented) or "").split())
+        assert "tolerance_parameter" in doc and "best value" in doc
+
+
+def test_the_tolerance_really_depends_on_the_batch_but_zero_does_not():
+    import pandas as pd
+
+    from scoringtree import Metric, ScoringConfig, compute_leaf_scores
+
+    metric = Metric("m", bounds=(None, 0), transform=lambda x: x)
+    reference = pd.Series([-1.0, -2.0, -3.0, -4.0])
+    for tolerance, same in ((0, True), (0.5, False)):
+        config = ScoringConfig(
+            config=dict(profile="linear", tolerance_parameter=tolerance)
+        )
+        alone = compute_leaf_scores(
+            [-2.0], metric, scale_ensemble=reference, config=config
+        )
+        batch = compute_leaf_scores(
+            [-2.0, -0.5], metric, scale_ensemble=reference, config=config
+        )
+        assert bool(alone.iloc[0] == pytest.approx(batch.iloc[0])) is same

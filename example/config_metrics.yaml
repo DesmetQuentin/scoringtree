@@ -1,7 +1,7 @@
 # Configuration file
 config:
   profile: cubic                       # 'exponential', 'cubic' or 'linear'
-  tolerance_parameter: 0               # float between 0 and 1 (excluding 1)
+  tolerance_parameter: 0               # float between 0 and 1 (excluding 1). Above 0, scores depend on the best value of the batch scored
   cubic_steepness: 50                  # float between 0 and 100
   exp_beta_bounds: [1, 30]             # [min, max] float bounds for beta tuning (>= 1)
   exp_beta_increments: [1, 0.1, 0.01]  # list of floats (decreasing increments for beta tuning)
