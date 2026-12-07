@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Callable, Literal, Optional, Sequence, TypeVar, Union
+from typing import Any, Callable, Literal, Optional, Sequence, Tuple, TypeVar, Union
 
 import numpy as np
 from bigtree import find_full_path, postorder_iter
@@ -28,7 +28,7 @@ def _function(value: Union[str, Callable[..., Any]]) -> Callable[..., Any]:
 
 def _apply_delta_sigma(
     data: Series, config: ScoringConfig, scale_ensemble: Optional[Series] = None
-) -> Series:
+) -> Tuple[Series, Series]:
     """Apply tolerance and scale factor to the input data.
 
     This function transforms the input data by adding a tolerance delta
@@ -50,7 +50,8 @@ def _apply_delta_sigma(
             not of `data`, is then centered around -1).
 
     Returns:
-        The transformed pandas Series after applying the transformation.
+        The transformed data, and the transformed scale ensemble (the transformed
+        data itself when there is no scale ensemble), which shares its sigma.
     """
     tolerance = config.parameters["tolerance_parameter"]
     delta = tolerance * abs(max(data))
@@ -59,7 +60,10 @@ def _apply_delta_sigma(
     else:
         scale_delta = tolerance * abs(max(scale_ensemble))
     sigma = 1 / abs((scale_ensemble + scale_delta).mean())
-    return sigma * (data + delta)
+    scaled_data = sigma * (data + delta)
+    if scale_ensemble is data:
+        return scaled_data, scaled_data
+    return scaled_data, sigma * (scale_ensemble + scale_delta)
 
 
 def _check_usable(data: Series, label: str, metric: Metric) -> None:
@@ -84,23 +88,32 @@ def _is_perfect(data: Series) -> bool:
     return bool((data == 0).all())
 
 
-def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
+def _apply_exponential_scoring(
+    data: Series, config: ScoringConfig, reference: Optional[Series] = None
+) -> Series:
     """Applies exponential scoring to the input data.
 
     This function iteratively searches for the optimal beta value for which
     the tuning metric satisfies a target. It applies an exponential scoring
     function to the data using the optimal beta.
 
+    Beta is tuned on `reference` when given (the normalized scale ensemble), so
+    that it depends on the reference only: a value gets the same score whatever
+    the other values scored with it. Without a reference, it is tuned on `data`.
+
     Args:
         data: The input pandas Series to be scored.
         config: The scoring configuration.
+        reference: Optional normalized Series on which beta is tuned, instead of
+            `data`. Typically a reference ensemble when `data` is too small for
+            the tuning to converge.
 
     Returns:
         The transformed pandas Series after applying exponential scoring.
 
     Raises:
         ValidationError: If the tuning metric does not vary with beta (e.g. data
-            without spread), so that no beta can be chosen.
+            or reference without spread), so that no beta can be chosen.
         ConvergenceError: If the optimal beta lies on the edge of the search range.
     """
     if not data.any():
@@ -110,7 +123,7 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
     tuning_metric = _function(config.parameters["exp_tuning_metric"])
     metric_target = _function(config.parameters["exp_metric_target"])
     beta_bounds = config.parameters["exp_beta_bounds"]
-    values = data.to_numpy(dtype=float)
+    values = (data if reference is None else reference).to_numpy(dtype=float)
     converged = True
 
     for iteration, beta_inc in enumerate(config.parameters["exp_beta_increments"]):
@@ -128,7 +141,7 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
             raise ValidationError(
                 "The tuning metric ('exp_tuning_metric') takes the same value for "
                 "every beta, so no beta can be chosen. This happens when the data "
-                "has no spread, e.g. a single value or identical values."
+                "(or the reference ensemble) has no spread, e.g. a single value or identical values."
             )
         target = metric_target(metric_array)
         matches = np.flatnonzero(np.asarray(metric_array) == target)
@@ -221,11 +234,14 @@ def compute_leaf_scores(
         data (Series): The pandas Series containing the data for the leaf node.
         metric (Metric): The metric object defining the scoring criteria.
         scale_ensemble (Series, optional): Data of a scaling ensemble, from which
-            the tolerance and the scale factor (step 3) are computed instead of
-            `data`. Each score then depends only on its own data and on the
-            scaling ensemble, not on the rest of `data` (e.g. to score a subset,
-            or another period, on a fixed ensemble's scale). The exponential
-            profile still tunes its beta on `data`.
+            the scale factor (step 3) is computed instead of `data` (the
+            tolerance still comes from `data`, so that no score exceeds 1). The
+            exponential profile also tunes its beta on the scaling ensemble.
+            Each score then depends only on its own data and on the scaling
+            ensemble, not on the rest of `data`: a value gets the same score
+            whatever it is scored with (e.g. to rank a small ensemble, too small
+            for the exponential tuning to converge, on the scale of a larger one,
+            or to score a subset, or another period).
         on_perfect ("raise" or "one", optional): What to do with a perfect
             ensemble (all values ideal), which is pointless to rank. With "raise"
             (default), raise a ValidationError; with "one", give a score of 1 to every
@@ -332,12 +348,14 @@ def _compute_leaf_scores(
     # 3. Applies tolerance (delta) and scale factor (sigma)
     # - Tolerance shifts data rightward, towards 0 (ideal value)
     # - Scale factor centers the ensemble average around -1
-    data = _apply_delta_sigma(data, config, scale_ensemble)
+    data, reference = _apply_delta_sigma(data, config, scale_ensemble)
 
     # 4. Applies the chosen scoring profile
     profile = config.parameters["profile"]
     if profile == "exponential":
-        return _apply_exponential_scoring(data, config)
+        return _apply_exponential_scoring(
+            data, config, reference if scale_ensemble is not None else None
+        )
     elif profile == "cubic":
         return _apply_cubic_scoring(data, config)
     elif profile == "linear":
