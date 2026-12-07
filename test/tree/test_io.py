@@ -162,3 +162,30 @@ class TestColumnsAreMatchedByWholePath:
         with pytest.raises(RuntimeError):
             io.dataframe_to_data(root, frame, data_type=data_type)
         assert [(c.data, c.data_type) for c in root.children] == [(None, None)] * 2
+
+
+class TestDataToDataframeOptions:
+    def test_options_are_explicit_and_unknown_ones_refused(self):
+        import inspect
+
+        import pytest
+
+        parameters = inspect.signature(io.data_to_dataframe).parameters
+        assert {"fill_nan", "filter_condition", "stop_condition", "max_depth"} <= set(
+            parameters
+        )
+        assert not any(p.kind is p.VAR_KEYWORD for p in parameters.values())
+        with pytest.raises(TypeError):
+            io.data_to_dataframe(bash_to_tree("a/b"), unknown=1)
+
+    def test_max_depth_and_stop_condition(self):
+        root = bash_to_tree("a/{b/c,d}")
+        for node in (root, *root.descendants):
+            node.data = [1.0]
+        assert set(io.data_to_dataframe(root, max_depth=2).columns) == {
+            "/a",
+            "/a/b",
+            "/a/d",
+        }
+        stopped = io.data_to_dataframe(root, stop_condition=lambda n: n.name == "b")
+        assert "/a/b/c" not in set(stopped.columns)

@@ -75,7 +75,9 @@ def data_to_dataframe(
     tree: T,
     *,
     fill_nan: bool = False,
-    **kwargs,
+    filter_condition: Optional[Callable[[WeightedNode], bool]] = None,
+    stop_condition: Optional[Callable[[WeightedNode], bool]] = None,
+    max_depth: int = 0,
 ) -> pd.DataFrame:
     """
     Convert tree node data to a pandas DataFrame.
@@ -83,14 +85,21 @@ def data_to_dataframe(
     Args:
         tree (WeightedNode): The root node of the tree.
         fill_nan (bool): Whether to create NaN-filled columns for nodes with no data.
-        **kwargs: Additional arguments passed to `preorder_iter`.
+        filter_condition (Callable): Keeps only the nodes for which it returns True.
+        stop_condition (Callable): Does not go below the nodes for which it returns True.
+        max_depth (int): Maximum depth of the nodes to include (0 for no limit).
 
     Returns:
         pd.DataFrame: A DataFrame where each column corresponds to a node's path,
         and the data of the node is used as the column values.
     """
     series = []
-    for node in preorder_iter(tree, **kwargs):
+    for node in preorder_iter(
+        tree,
+        filter_condition=filter_condition,
+        stop_condition=stop_condition,
+        max_depth=max_depth,
+    ):
         if node.data is None:
             log.info(f"Node '{node.path_name}' does not have data.")
 

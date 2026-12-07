@@ -41,7 +41,10 @@ def contrib_by_depth(tree: T, *, depth: int = 2) -> Dict[str, float]:
     Returns:
         A dictionary mapping node path names to their compound weights at the specified depth.
     """
-    return {node.path_name: _share(node, tree) for node in alongdepth_iter(tree, depth)}
+    return {
+        node.path_name: _share(node, tree)
+        for node in alongdepth_iter(tree, depth=depth)
+    }
 
 
 def contrib_by_child(tree: T) -> Dict[str, float]:
