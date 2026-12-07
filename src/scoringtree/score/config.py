@@ -7,7 +7,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple, Union, final
 import yaml
 
 from ..errors import ValidationError
-from .expression import compile_expression
+from ._expression import compile_expression
 from .metric import Metric
 
 
