@@ -90,15 +90,17 @@ class WeightedNode(Node):
             data_type: The type of the associated data.
             **kwargs: Additional keyword arguments to pass to the parent Node class.
         """
-        super().__init__(name=name, sep=sep, **kwargs)
-        _check_weight(weight, self.path_name)
+        # Everything is validated and set before the node is attached to a parent or
+        # given children (by 'super().__init__'): a refused node must not leave a
+        # half-built one in the caller's tree.
+        _check_weight(weight, name)
+        series = _to_series(data, name)
         self._weight = weight
-        self._data: Optional[pd.Series] = None
-        self.data = data
+        self._data: Optional[pd.Series] = series
         self.data_type = data_type
-
         self.__rweight: Optional[float] = None
         self._rweight_ready: bool = False
+        super().__init__(name=name, sep=sep, **kwargs)
 
     def __str__(self):
         """Provides a string representation of the WeightedNode."""

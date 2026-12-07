@@ -297,3 +297,40 @@ class TestData:
         node = WeightedNode("n", data=[1.0, 2.0])
         assert node.copy().data.tolist() == [1.0, 2.0]
         assert dict(node.describe(exclude_prefix="_"))["data"].tolist() == [1.0, 2.0]
+
+
+class TestRefusedNodesLeaveNothingBehind:
+    def _tree(self):
+        root = WeightedNode("r")
+        WeightedNode("ok", parent=root, weight=1, data=[1.0, 2.0], data_type="MB")
+        return root
+
+    @pytest.mark.parametrize(
+        "kwargs, error",
+        [
+            (dict(weight=-1), ValidationError),
+            (dict(weight=float("nan")), ValidationError),
+            (dict(weight="2"), TypeError),
+            (dict(data={1.0, 2.0}), TypeError),
+            (dict(data=[[1.0], [2.0]]), ValidationError),
+        ],
+    )
+    def test_refused_child_is_not_attached_to_its_parent(self, kwargs, error):
+        root = self._tree()
+        with pytest.raises(error):
+            WeightedNode("bad", parent=root, **kwargs)
+        assert [child.name for child in root.children] == ["ok"]
+        root.show()  # does not crash
+
+    def test_refused_parent_does_not_adopt_the_children(self):
+        child = WeightedNode("c1")
+        with pytest.raises(ValidationError):
+            WeightedNode("p", children=[child], weight=0)
+        assert child.parent is None
+
+    def test_accepted_node_with_parent_and_data_works(self):
+        root = self._tree()
+        node = WeightedNode("n", parent=root, weight=3, data=(1.0, 2.0))
+        assert node.parent is root
+        assert node.rweight == 0.75
+        assert node.data.tolist() == [1.0, 2.0]
