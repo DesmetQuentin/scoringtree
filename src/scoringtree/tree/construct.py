@@ -48,6 +48,7 @@ T = TypeVar("T", bound=Node)
 
 def str_to_tree(
     tree_string: str,
+    *,
     tree_prefix_list: Optional[List[str]] = None,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ):
@@ -89,6 +90,7 @@ def str_to_tree(
 
 def list_to_tree(
     paths: List[str],
+    *,
     sep: str = "/",
     duplicate_name_allowed: bool = True,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
@@ -144,6 +146,7 @@ def list_to_tree(
 
 def list_to_tree_by_relation(
     relations: List[Tuple[str, str]],
+    *,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ) -> T:
     """Wraps bigtree's 'list_to_tree_by_relation' function, with different defaults.
@@ -190,6 +193,7 @@ def list_to_tree_by_relation(
 
 def dict_to_tree(
     path_attrs: Dict[str, Any],
+    *,
     sep: str = "/",
     duplicate_name_allowed: bool = True,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
@@ -258,6 +262,7 @@ def dict_to_tree(
 
 def nested_dict_to_tree(
     node_attrs: Dict[str, Any],
+    *,
     name_key: str = "name",
     child_key: str = "children",
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
@@ -318,6 +323,7 @@ def nested_dict_to_tree(
 
 def dataframe_to_tree(
     data: pd.DataFrame,
+    *,
     path_col: str = "",
     attribute_cols: Optional[List[str]] = None,
     sep: str = "/",
@@ -398,6 +404,7 @@ def dataframe_to_tree(
 
 def dataframe_to_tree_by_relation(
     data: pd.DataFrame,
+    *,
     child_col: str = "",
     parent_col: str = "",
     attribute_cols: Optional[List[str]] = None,
@@ -475,6 +482,7 @@ def dataframe_to_tree_by_relation(
 
 def polars_to_tree(
     data: pl.DataFrame,
+    *,
     path_col: str = "",
     attribute_cols: Optional[List[str]] = None,
     sep: str = "/",
@@ -556,6 +564,7 @@ def polars_to_tree(
 
 def polars_to_tree_by_relation(
     data: pl.DataFrame,
+    *,
     child_col: str = "",
     parent_col: str = "",
     attribute_cols: Optional[List[str]] = None,
@@ -634,6 +643,7 @@ def polars_to_tree_by_relation(
 
 def newick_to_tree(
     tree_string: str,
+    *,
     length_attr: str = "weight",
     attr_prefix: str = "&&NHX:",
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
@@ -705,6 +715,7 @@ def newick_to_tree(
 
 def bash_to_tree(
     bash_string: str,
+    *,
     duplicate_name_allowed: bool = True,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ) -> T:
@@ -808,6 +819,7 @@ def _remove_comments(
 
 def file_to_tree(
     file_name: str,
+    *,
     tree_format: str = "bash",
     tree_format_kwargs: Optional[Dict[str, Any]] = None,
     file_is_exploded: bool = True,
@@ -995,6 +1007,7 @@ def file_to_tree(
 
 def dir_to_tree(
     root_path: str,
+    *,
     duplicate_name_allowed: bool = True,
     node_type: Type[T] = WeightedNode,  # type: ignore[assignment]
 ) -> T:

@@ -201,6 +201,7 @@ def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Series:
 def compute_leaf_scores(
     data: Series,
     metric: Metric,
+    *,
     scale_ensemble: Optional[Series] = None,
     on_perfect: Literal["raise", "one"] = "raise",
     config: Optional[ScoringConfig] = None,
@@ -323,6 +324,7 @@ def compute_leaf_scores(
 
 def compute_scores(
     root: T,
+    *,
     scale_ensemble: Optional[T] = None,
     on_perfect: Literal["raise", "one"] = "raise",
     config: Optional[ScoringConfig] = None,
@@ -389,7 +391,11 @@ def compute_scores(
             metric = config.metrics[node_.data_type]
             try:
                 node.data = compute_leaf_scores(
-                    node_.data, metric, scale_data, on_perfect, config
+                    node_.data,
+                    metric,
+                    scale_ensemble=scale_data,
+                    on_perfect=on_perfect,
+                    config=config,
                 )
             except ValueError as e:
                 raise ValueError(

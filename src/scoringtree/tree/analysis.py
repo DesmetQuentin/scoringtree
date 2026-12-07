@@ -15,7 +15,7 @@ __all__ = [
 T = TypeVar("T", bound=WeightedNode)
 
 
-def contrib_by_depth(tree: T, depth: int = 2) -> Dict[str, float]:
+def contrib_by_depth(tree: T, *, depth: int = 2) -> Dict[str, float]:
     """Calculates the contribution of each node at a specific depth in a WeightedNode tree.
 
     Args:
