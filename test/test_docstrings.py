@@ -92,3 +92,12 @@ def test_the_tolerance_really_depends_on_the_batch_but_zero_does_not():
             [-2.0, -0.5], metric, scale_ensemble=reference, config=config
         )
         assert bool(alone.iloc[0] == pytest.approx(batch.iloc[0])) is same
+
+
+def test_weightednode_documents_what_it_adds_to_bigtree():
+    doc = " ".join((inspect.getdoc(scoringtree.WeightedNode) or "").split())
+    for name in ("weight", "rweight", "compound_rweight", "data_type", "bigtree"):
+        assert name in doc
+    for method in ("aggregate_children_data", "clear_data", "copy", "show"):
+        assert method in doc
+        assert callable(getattr(scoringtree.WeightedNode, method))

@@ -67,7 +67,23 @@ def _to_series(value: Any, path: str) -> Optional[pd.Series]:
 
 
 class WeightedNode(Node):
-    """Represents a node in a tree with additional weight and data attributes."""
+    """Represents a node in a tree with additional weight and data attributes.
+
+    It extends bigtree's 'Node', and bigtree's functions (searching, exporting,
+    copying, modifying...) work on it. What scoringtree adds, and supports itself:
+
+    - 'weight': the weight of the node among its siblings, and its relative weight
+      'rweight' (the share of the siblings' total) and 'compound_rweight' (the share
+      of the whole tree).
+    - 'data' and 'data_type': a one-dimensional Series of values, and the name of the
+      metric that scores it.
+    - 'aggregate_children_data', 'clear_data', 'copy' and 'show'.
+
+    The rest comes from bigtree's 'Node' (name, parent, children, path_name, depth,
+    ...) and follows bigtree's own documentation and versioning: scoringtree accepts
+    the bigtree versions given in its requirements, but does not itself promise the
+    stability of what bigtree provides.
+    """
 
     def __init__(
         self,
