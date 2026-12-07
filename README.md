@@ -112,6 +112,10 @@ scores = st.compute_scores(tree, config=config)
 
 The errors raised on purpose by scoringtree derive from `ScoringTreeError`: `ValidationError` (also a `ValueError`) for invalid input, and `ConvergenceError` (also a `RuntimeError`) when the exponential profile does not converge. Wrong argument types raise a plain `TypeError`.
 
+## Acknowledgments
+
+scoringtree is built on [bigtree](https://github.com/kayjan/bigtree) by Kay Jan. Its trees are bigtree trees: `WeightedNode` extends bigtree's `Node`, and most tree constructors wrap bigtree's own. For everything about navigating, searching and modifying trees, see the [bigtree documentation](https://bigtree.readthedocs.io).
+
 ## Links
 
 - [Documentation](https://desmetquentin.github.io/scoringtree/)
