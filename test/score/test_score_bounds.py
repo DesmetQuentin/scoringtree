@@ -64,7 +64,7 @@ def score(data, ensemble, profile, steepness=50, tolerance=0.5):
             pd.Series(data, dtype=float),
             MB,
             scale_ensemble=pd.Series(ensemble, dtype=float),
-            raise_error=False,
+            on_perfect="one",
             config=config,
         )
     except ConvergenceError as error:
@@ -167,7 +167,7 @@ class TestTreeScoresNeverExceed1:
             config=dict(profile=profile, cubic_steepness=0, tolerance_parameter=0.5)
         )
         scored = compute_scores(
-            root, scale_ensemble=reference, raise_error=False, config=config
+            root, scale_ensemble=reference, on_perfect="one", config=config
         )
         for node in [scored, *scored.descendants]:
             assert_in_unit_interval(node.data)

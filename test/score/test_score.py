@@ -202,28 +202,35 @@ class TestComputeLeafScores:
         scores_sub = score.compute_leaf_scores(subset, metric, scale_ensemble=data)
         pd.testing.assert_series_equal(scores.iloc[[2, 5]], scores_sub)
 
+    @pytest.mark.parametrize("value", [True, False, "ONE", None, "raise "])
+    def test_invalid_on_perfect_raises_ValueError(self, value):
+        with pytest.raises(ValueError, match="on_perfect"):
+            score.compute_leaf_scores(
+                pd.Series([-1.0, -2.0]), Metric("MB"), on_perfect=value
+            )
+
     def test_perfect_ensemble_is_refused_by_default(self):
         with pytest.raises(ValueError, match="Perfect ensemble"):
             score.compute_leaf_scores(pd.Series([0.0, 0.0]), Metric("MB"))
 
     @pytest.mark.parametrize("profile", ["cubic", "linear", "exponential"])
-    def test_perfect_ensemble_scores_1_without_raise_error(self, profile):
+    def test_perfect_ensemble_scores_1_with_on_perfect_one(self, profile):
         configure_scoring(config=dict(profile=profile), reset=True)
         scores = score.compute_leaf_scores(
-            pd.Series([0.0, 0.0]), Metric("MB"), raise_error=False
+            pd.Series([0.0, 0.0]), Metric("MB"), on_perfect="one"
         )
         assert (scores == 1).all()
 
-    @pytest.mark.parametrize("raise_error", [True, False])
+    @pytest.mark.parametrize("on_perfect", ["raise", "one"])
     def test_imperfect_data_on_perfect_scale_ensemble_is_always_refused(
-        self, raise_error
+        self, on_perfect
     ):
         with pytest.raises(ValueError, match="Perfect scaling ensemble"):
             score.compute_leaf_scores(
                 pd.Series([0.0, 1.0]),
                 Metric("MB"),
                 scale_ensemble=pd.Series([0.0, 0.0]),
-                raise_error=raise_error,
+                on_perfect=on_perfect,
             )
 
     def test_perfect_data_on_imperfect_scale_ensemble_scores_1(self):
@@ -334,4 +341,4 @@ class TestComputeScores:
             child.data_type = "CC"
         with pytest.raises(ValueError, match="/a/b.*Perfect ensemble"):
             score.compute_scores(root)
-        assert (score.compute_scores(root, raise_error=False).data == 1).all()
+        assert (score.compute_scores(root, on_perfect="one").data == 1).all()

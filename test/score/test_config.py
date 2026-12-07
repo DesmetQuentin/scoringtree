@@ -399,7 +399,7 @@ class TestPickling:
         data = pd.Series([-0.2, -1.0, -1.8])
         with ProcessPoolExecutor(max_workers=1) as pool:
             scores = pool.submit(
-                compute_leaf_scores, data, Metric(name="MB"), None, True, config
+                compute_leaf_scores, data, Metric(name="MB"), config=config
             ).result()
         pd.testing.assert_series_equal(
             scores, compute_leaf_scores(data, Metric(name="MB"), config=config)

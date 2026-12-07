@@ -34,7 +34,7 @@ def score_values(data, config):
     scores = compute_leaf_scores(
         pd.Series(data),
         Metric("MB"),
-        raise_error=False,
+        on_perfect="one",
         config=ScoringConfig(config=config),
     )
     return scores.to_numpy()
