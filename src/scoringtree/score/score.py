@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Callable, Optional, TypeVar, Union
+from typing import Any, Callable, Literal, Optional, TypeVar, Union
 
 import numpy as np
 from bigtree import find_full_path, postorder_iter
@@ -202,7 +202,7 @@ def compute_leaf_scores(
     data: Series,
     metric: Metric,
     scale_ensemble: Optional[Series] = None,
-    raise_error: bool = True,
+    on_perfect: Literal["raise", "one"] = "raise",
     config: Optional[ScoringConfig] = None,
 ) -> Series:
     """Computes scores for leaf nodes based on the provided data and metric.
@@ -223,10 +223,11 @@ def compute_leaf_scores(
             scaling ensemble, not on the rest of `data` (e.g. to score a subset,
             or another period, on a fixed ensemble's scale). The exponential
             profile still tunes its beta on `data`.
-        raise_error (bool, optional): What to do with a perfect ensemble (all
-            values ideal), which is pointless to rank. If True (default), raise a
-            ValueError; if False, give a score of 1 to every value. Imperfect
-            data on a perfect scaling ensemble is refused in any case.
+        on_perfect ("raise" or "one", optional): What to do with a perfect
+            ensemble (all values ideal), which is pointless to rank. With "raise"
+            (default), raise a ValueError; with "one", give a score of 1 to every
+            value. Imperfect data on a perfect scaling ensemble is refused in any
+            case.
         config (ScoringConfig, optional): The configuration to use. Defaults to
             the one modified by 'configure_scoring'.
 
@@ -237,12 +238,17 @@ def compute_leaf_scores(
         ValueError: If the data (or the scaling ensemble) is empty, holds NaN or
             infinite values, or is invalid for the metric; if the transform of the
             metric returns positive or non-finite values; if the ensemble is
-            perfect (unless `raise_error` is False); or if the scaling ensemble is
+            perfect (unless `on_perfect` is "one"); or if `on_perfect` is neither
+            "raise" nor "one"; or if the scaling ensemble is
             perfect while the data is not.
         ConvergenceError: If the beta search of the exponential profile does not
-            converge ('raise_error' does not affect this).
+            converge ('on_perfect' does not affect this).
     """
     config = get_default_config() if config is None else config
+    if on_perfect not in ("raise", "one"):
+        raise ValueError(
+            f'\'on_perfect\' must be "raise" or "one", not {on_perfect!r}.'
+        )
 
     # 1. Data validity check
     _check_usable(data, "data", metric)
@@ -288,10 +294,10 @@ def compute_leaf_scores(
                 f"Perfect scaling ensemble for metric '{metric.name}': all its "
                 "values are ideal, so it provides no scale to score imperfect data."
             )
-        if raise_error:
+        if on_perfect == "raise":
             raise ValueError(
                 f"Perfect ensemble for metric '{metric.name}': all values are ideal, "
-                "so there is nothing to rank. Use 'raise_error=False' to give them "
+                "so there is nothing to rank. Use 'on_perfect=\"one\"' to give them "
                 "all a score of 1."
             )
         log.warning(
@@ -318,7 +324,7 @@ def compute_leaf_scores(
 def compute_scores(
     root: T,
     scale_ensemble: Optional[T] = None,
-    raise_error: bool = True,
+    on_perfect: Literal["raise", "one"] = "raise",
     config: Optional[ScoringConfig] = None,
 ) -> T:
     """Computes scores for all nodes in a tree, starting from the leaves.
@@ -333,8 +339,9 @@ def compute_scores(
             ensemble on leaves at the same paths. When given, each leaf is
             scored on the scale of that ensemble's data (see
             `compute_leaf_scores`).
-        raise_error (bool, optional): Whether to refuse leaves holding a perfect
-            ensemble (default) or to score them 1 (see `compute_leaf_scores`).
+        on_perfect ("raise" or "one", optional): Whether to refuse leaves holding
+            a perfect ensemble ("raise", the default) or to score them 1 ("one",
+            see `compute_leaf_scores`).
         config (ScoringConfig, optional): The configuration to use. Defaults to
             the one modified by 'configure_scoring'.
 
@@ -382,7 +389,7 @@ def compute_scores(
             metric = config.metrics[node_.data_type]
             try:
                 node.data = compute_leaf_scores(
-                    node_.data, metric, scale_data, raise_error, config
+                    node_.data, metric, scale_data, on_perfect, config
                 )
             except ValueError as e:
                 raise ValueError(
