@@ -2,4 +2,5 @@
 graft test
 graft example
 graft docs
+include CHANGELOG.md
 global-exclude __pycache__ *.py[cod]
