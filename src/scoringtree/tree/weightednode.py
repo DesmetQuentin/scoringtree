@@ -71,7 +71,7 @@ class WeightedNode(Node):
 
     def __init__(
         self,
-        name: str = "",
+        name: str,
         *,
         sep: str = "/",
         weight: Optional[float] = None,
@@ -104,6 +104,20 @@ class WeightedNode(Node):
         self.__rweight: Optional[float] = None
         self._rweight_ready: bool = False
         super().__init__(name=name, sep=sep, **kwargs)
+
+    def __repr__(self) -> str:
+        """Provides a representation which summarizes the data instead of printing it."""
+        node_dict = self.describe(exclude_prefix="_", exclude_attributes=["name"])
+        node_description = ", ".join(
+            f"{k}={self._summary(v) if k == 'data' else v}" for k, v in node_dict
+        )
+        return f"{self.__class__.__name__}({self.path_name}, {node_description})"
+
+    @staticmethod
+    def _summary(data: Optional[pd.Series]) -> str:
+        if data is None:
+            return "None"
+        return f"<{len(data)} values, {data.dtype}>"
 
     def __str__(self):
         """Provides a string representation of the WeightedNode."""
@@ -176,7 +190,9 @@ class WeightedNode(Node):
                 exclude_prefix and name.startswith(exclude_prefix)
             ):
                 attributes[name] = value
-        attributes.pop("_data", None) if exclude_prefix else None
+        # The storage attributes are reported under their public names
+        attributes.pop("_data", None)
+        attributes.pop("_weight", None)
         return sorted(attributes.items(), key=lambda item: item[0])
 
     def set_attrs(self, attrs: Dict[str, Any]) -> None:
