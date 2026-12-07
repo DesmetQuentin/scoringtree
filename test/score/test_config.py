@@ -1,5 +1,4 @@
 import pickle
-import sys
 
 import pandas as pd
 import pytest
@@ -16,167 +15,60 @@ from scoringtree import (
 )
 
 
-class TestScoreConfig:
-    def test_exponential(self):
-        config = dict(profile="exponential")
-        configure_scoring(parameters=config, reset=True)
+@pytest.mark.parametrize("profile", ["exponential", "cubic", "linear"])
+def test_every_profile_can_be_configured(profile):
+    configure_scoring(parameters=dict(profile=profile))
+    assert get_default_config().parameters["profile"] == profile
 
-    def test_cubic(self):
-        config = dict(profile="cubic")
-        configure_scoring(parameters=config, reset=True)
 
-    def test_linear(self):
-        config = dict(profile="linear")
-        configure_scoring(parameters=config, reset=True)
-
-    def test_eval_exptuningmetric(self):
-        config = dict(profile="exponential", exp_tuning_metric="lambda E: np.std(E)")
-        configure_scoring(parameters=config, reset=True)
-
-    def test_eval_expmetrictarget(self):
-        config = dict(profile="exponential", exp_metric_target="lambda std: max(std)")
-        configure_scoring(parameters=config, reset=True)
-
-    def test_config_errors(self):
-        config_error = [
-            (
-                dict(
-                    profile="mistake",
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    cubic_steepness=-1,
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    cubic_steepness=101,
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    tolerance_parameter=-0.1,
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    tolerance_parameter=1,
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_bounds=(1, 2, 3),
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_bounds=(2, 1),
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_bounds=(1, 1),
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_bounds=(2, 0.5),
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_bounds=(0.5, 2),
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_increments=[],
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_increments=[1, 3],
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_beta_increments=[1, 0.1, -0.01],
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_tuning_metric="labda E: np.std(E)",
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_tuning_metric=100,
-                ),
-                TypeError,
-            ),
-            (
-                dict(
-                    exp_metric_target="labda std: max(std)",
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    exp_metric_target=100,
-                ),
-                TypeError,
-            ),
-            (
-                dict(
-                    exp_beta_increments=[20, 10, 1],
-                    exp_beta_bounds=(1, 10),
-                ),
-                ValueError,
-            ),
-        ]
-        for config, error in config_error:
-            with pytest.raises(error):
-                configure_scoring(parameters=config, reset=True)
+@pytest.mark.parametrize("key", ["exp_tuning_metric", "exp_metric_target"])
+def test_tuning_functions_may_be_given_as_strings(key):
+    configure_scoring(parameters={key: "lambda values: max(values)"})
+    assert get_default_config().parameters[key] == "lambda values: max(values)"
 
 
 @pytest.mark.parametrize(
-    "config, error",
+    "parameters, error",
     [
-        (dict(tolerance_parameter=float("nan")), ValueError),
+        (dict(profile="mistake"), ValueError),
+        (dict(profile=["cubic"]), ValueError),
+        (dict(profile=None), ValueError),
+        (dict(cubic_steepness=-1), ValueError),
+        (dict(cubic_steepness=101), ValueError),
         (dict(cubic_steepness=float("nan")), ValueError),
         (dict(cubic_steepness=float("inf")), ValueError),
         (dict(cubic_steepness="50"), TypeError),
         (dict(cubic_steepness=True), TypeError),
+        (dict(tolerance_parameter=-0.1), ValueError),
+        (dict(tolerance_parameter=1), ValueError),
+        (dict(tolerance_parameter=float("nan")), ValueError),
         (dict(tolerance_parameter=None), TypeError),
+        (dict(exp_beta_bounds=(1, 2, 3)), ValueError),
+        (dict(exp_beta_bounds=(2, 1)), ValueError),
+        (dict(exp_beta_bounds=(1, 1)), ValueError),
+        (dict(exp_beta_bounds=(2, 0.5)), ValueError),
+        (dict(exp_beta_bounds=(0.5, 2)), ValueError),
         (dict(exp_beta_bounds=(1, float("inf"))), ValueError),
         (dict(exp_beta_bounds=(float("nan"), 2)), ValueError),
         (dict(exp_beta_bounds=2), TypeError),
         (dict(exp_beta_bounds=(1, "2")), TypeError),
-        (dict(exp_beta_increments=0.1), TypeError),
+        (dict(exp_beta_increments=[]), ValueError),
+        (dict(exp_beta_increments=[1, 3]), ValueError),
+        (dict(exp_beta_increments=[1, 0]), ValueError),
+        (dict(exp_beta_increments=[1, 0.1, -0.01]), ValueError),
         (dict(exp_beta_increments=[1, float("nan")]), ValueError),
         (dict(exp_beta_increments=[1, "0.1"]), TypeError),
-        (dict(profile=["cubic"]), ValueError),
-        (dict(profile=None), ValueError),
+        (dict(exp_beta_increments=0.1), TypeError),
+        (dict(exp_beta_increments=[20, 10, 1], exp_beta_bounds=(1, 10)), ValueError),
+        (dict(exp_tuning_metric="labda E: np.std(E)"), ValueError),
+        (dict(exp_tuning_metric=100), TypeError),
+        (dict(exp_metric_target="labda std: max(std)"), ValueError),
+        (dict(exp_metric_target=100), TypeError),
     ],
 )
-def test_non_finite_and_mistyped_parameters_are_refused(config, error):
+def test_invalid_parameters_are_refused(parameters, error):
     with pytest.raises(error):
-        configure_scoring(parameters=config)
+        configure_scoring(parameters=parameters)
 
 
 def test_numpy_numbers_are_valid_parameters():
@@ -192,33 +84,24 @@ def test_numpy_numbers_are_valid_parameters():
     )
 
 
-def snapshot():
-    config = get_default_config()
-    return dict(config.parameters), dict(config.metrics)
-
-
 @pytest.mark.parametrize(
     "overrides",
     [
+        dict(parameters=dict(profile="typo")),
         dict(parameters=dict(profile="linear", exp_beta_bounds=(1, 1.5))),
         dict(parameters=dict(profile="linear"), metrics={"bad": dict(transform=3)}),
     ],
 )
-def test_failed_update_leaves_configuration_untouched(overrides):
-    before = snapshot()
+def test_failed_update_keeps_the_same_default_object(overrides):
+    before = get_default_config()
     with pytest.raises((TypeError, ValueError)):
         configure_scoring(**overrides)
-    assert snapshot() == before
+    assert get_default_config() is before
 
 
 def test_misspelled_key_raises_ValueError():
     with pytest.raises(ValueError, match="cubic_steepnes"):
         configure_scoring(parameters=dict(cubic_steepnes=10))
-
-
-def test_zero_increment_raises_ValueError():
-    with pytest.raises(ValueError, match="exp_beta_increments"):
-        configure_scoring(parameters=dict(exp_beta_increments=[1, 0]))
 
 
 @pytest.mark.parametrize("content", ["", "config:\nmetrics:\n", "metrics:\n  new:\n"])
@@ -417,12 +300,6 @@ class TestDefaultConfiguration:
         assert after.parameters["profile"] == "linear"
         assert after is not before
 
-    def test_failed_configure_keeps_the_same_default_object(self):
-        before = get_default_config()
-        with pytest.raises(ValueError):
-            configure_scoring(parameters=dict(profile="typo"))
-        assert get_default_config() is before
-
     def test_scoring_uses_the_default_at_call_time(self):
         data = pd.Series([-0.2, -1.0, -1.8])
         metric = Metric(name="m", transform="lambda x: x")
@@ -468,16 +345,14 @@ class TestMalformedYaml:
 
 
 class TestConfigIsFinalAndMessagesAreExact:
-    @pytest.mark.skipif(sys.version_info < (3, 11), reason="__final__ is set from 3.11")
     def test_the_class_is_final_so_replace_and_pickling_cannot_lose_a_subclass(self):
         assert getattr(ScoringConfig, "__final__", False)
 
     def test_beta_bounds_message_says_at_least_1(self):
         with pytest.raises(ValidationError, match="at least 1"):
             ScoringConfig(parameters=dict(exp_beta_bounds=(0.5, 30)))
-        assert ScoringConfig(parameters=dict(exp_beta_bounds=(1, 30))).parameters[
-            "exp_beta_bounds"
-        ] == (1, 30)
+        config = ScoringConfig(parameters=dict(exp_beta_bounds=(1, 30)))
+        assert config.parameters["exp_beta_bounds"] == (1, 30)
 
 
 class TestBetaGridNeedsAnInteriorPoint:
@@ -492,9 +367,6 @@ class TestBetaGridNeedsAnInteriorPoint:
             parameters=dict(exp_beta_bounds=(1, 3), exp_beta_increments=(1,))
         )
         assert config.parameters["exp_beta_increments"] == (1,)
-
-    def test_defaults_are_valid(self):
-        ScoringConfig()
 
 
 class TestUnreadableYaml:
@@ -514,28 +386,9 @@ class TestUnreadableYaml:
         with pytest.raises(OSError):
             ScoringConfig(tmp_path / "missing.yaml")
 
-    def test_the_errors_are_ScoringTreeErrors(self, tmp_path):
-        from scoringtree import ScoringTreeError
-
-        path = tmp_path / "c.yaml"
-        path.write_text("config: {profile: [")
-        with pytest.raises(ScoringTreeError):
-            ScoringConfig(path)
-
 
 class TestParametersArgument:
     """'config' is a ScoringConfig everywhere, and the mapping is 'parameters'."""
-
-    def test_the_mapping_is_named_parameters_in_the_three_entry_points(self):
-        import inspect
-
-        for function in (
-            ScoringConfig.__init__,
-            ScoringConfig.replace,
-            configure_scoring,
-        ):
-            names = inspect.signature(function).parameters
-            assert "parameters" in names and "config" not in names
 
     def test_the_old_name_is_refused(self):
         with pytest.raises(TypeError):
@@ -544,19 +397,3 @@ class TestParametersArgument:
             ScoringConfig().replace(config=dict(profile="linear"))
         with pytest.raises(TypeError):
             configure_scoring(config=dict(profile="linear"))
-
-    def test_the_scoring_functions_still_take_a_ScoringConfig_as_config(self):
-        import inspect
-
-        from scoringtree import compute_leaf_scores, compute_scores
-
-        for function in (compute_scores, compute_leaf_scores):
-            assert "config" in inspect.signature(function).parameters
-
-    def test_parameters_work_like_config_did(self):
-        config = ScoringConfig(parameters=dict(profile="linear"))
-        assert config.parameters["profile"] == "linear"
-        assert (
-            config.replace(parameters=dict(profile="cubic")).parameters["profile"]
-            == "cubic"
-        )

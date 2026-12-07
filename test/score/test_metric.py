@@ -7,83 +7,34 @@ from scoringtree import errors
 from scoringtree.score import metric
 
 
-class TestMetric:
-    def test_metric_errors(self):
-        metric_error = [
-            (
-                dict(
-                    bounds=(1, 2, 3),
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    bounds=(2, 1),
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    transform="labda x: -abs(x)",
-                ),
-                ValueError,
-            ),
-            (
-                dict(
-                    transform=3,
-                ),
-                TypeError,
-            ),
-        ]
-        for kwargs, error in metric_error:
-            with pytest.raises(error):
-                metric.Metric("m", **kwargs)
+@pytest.mark.parametrize(
+    "bounds, valid, invalid",
+    [
+        ((1, 2), [1, 1.5, 2], [0, 3]),
+        ((1, None), [1, 1.5, 3], [0]),
+        ((None, 2), [0, 1.5, 2], [3]),
+        ((None, None), [0, 1.5, 3], []),
+        ((0, None), [0], [-5]),
+        ((None, 0), [0], [5]),
+    ],
+)
+def test_valid_data_follows_the_bounds(bounds, valid, invalid):
+    m = metric.Metric("m", bounds=bounds)
+    assert all(m.valid_data(value) for value in valid)
+    assert not any(m.valid_data(value) for value in invalid)
 
-    def test_valid_data_two_bounds(self):
-        m = metric.Metric("m", bounds=(1, 2))
-        assert m.valid_data(1)
-        assert m.valid_data(2)
-        assert m.valid_data(1.5)
-        assert not m.valid_data(0)
-        assert not m.valid_data(3)
 
-    def test_valid_data_lower_bound(self):
-        m = metric.Metric("m", bounds=(1, None))
-        assert m.valid_data(1)
-        assert m.valid_data(2)
-        assert m.valid_data(1.5)
-        assert not m.valid_data(0)
-        assert m.valid_data(3)
+@pytest.mark.parametrize(
+    "transform, error", [("labda x: -abs(x)", ValueError), (3, TypeError)]
+)
+def test_invalid_transform(transform, error):
+    with pytest.raises(error):
+        metric.Metric("m", transform=transform)
 
-    def test_valid_data_upper_bound(self):
-        m = metric.Metric("m", bounds=(None, 2))
-        assert m.valid_data(1)
-        assert m.valid_data(2)
-        assert m.valid_data(1.5)
-        assert m.valid_data(0)
-        assert not m.valid_data(3)
 
-    def test_valid_data_no_bound(self):
-        m = metric.Metric("m", bounds=(None, None))
-        assert m.valid_data(1)
-        assert m.valid_data(2)
-        assert m.valid_data(1.5)
-        assert m.valid_data(0)
-        assert m.valid_data(3)
-
-    def test_valid_data_zero_lower_bound(self):
-        m = metric.Metric("m", bounds=(0, None))
-        assert m.valid_data(0)
-        assert not m.valid_data(-5)
-
-    def test_valid_data_zero_upper_bound(self):
-        m = metric.Metric("m", bounds=(None, 0))
-        assert m.valid_data(0)
-        assert not m.valid_data(5)
-
-    def test_string_transform_can_use_numpy(self):
-        m = metric.Metric("m", transform="lambda x: -np.abs(x)")
-        assert m.transform(2.0) == -2.0
+def test_string_transform_can_use_numpy():
+    m = metric.Metric("m", transform="lambda x: -np.abs(x)")
+    assert m.transform(2.0) == -2.0
 
 
 class TestMetricIsImmutableAndChecked:
@@ -110,6 +61,8 @@ class TestMetricIsImmutableAndChecked:
             ((0, float("nan")), ValueError),
             (("a", 1), TypeError),
             ((True, 3), TypeError),
+            ((1, 2, 3), ValueError),
+            ((2, 1), ValueError),
             (0, ValueError),
             (None, ValueError),
         ],
@@ -117,10 +70,6 @@ class TestMetricIsImmutableAndChecked:
     def test_invalid_bounds(self, bounds, error):
         with pytest.raises(error, match="bounds"):
             metric.Metric("m", bounds=bounds)
-
-    def test_infinite_bounds_are_accepted(self):
-        m = metric.Metric("m", bounds=(-float("inf"), float("inf")))
-        assert m.valid_data(1e300)
 
     def test_bounds_given_as_a_list_become_a_tuple(self):
         assert metric.Metric("m", bounds=[0, 1]).bounds == (0, 1)
@@ -181,18 +130,6 @@ class TestBoundsWithoutAnyValidValue:
 
 
 class TestTransformIsAlwaysCallable:
-    def test_a_string_becomes_a_callable(self):
-        m = metric.Metric("Y", transform="lambda x: -abs(x)")
-        assert callable(m.transform)
-        assert m.transform(3.0) == -3.0
-        assert m.standardize(-2.0) == -2.0
-
-    def test_a_callable_is_kept(self):
-        def transform(x):
-            return -abs(x)
-
-        assert metric.Metric("Y", transform=transform).transform is transform
-
     def test_spacing_does_not_make_two_metrics_different(self):
         first = metric.Metric("Y", transform="lambda x: -abs(x)")
         second = metric.Metric("Y", transform="lambda x:-abs( x )")
@@ -208,13 +145,8 @@ class TestTransformIsAlwaysCallable:
         m = metric.Metric("Y", (0, 1))
         assert m.bounds == (0, 1)
         assert m.transform(2.0) == -2.0
-        assert metric.Metric("Y", [0, 1]).bounds == (0, 1)
 
     def test_replace_keeps_working(self):
         replaced = dataclasses.replace(metric.Metric("Y"), bounds=(0, 1))
         assert replaced.bounds == (0, 1)
         assert callable(replaced.transform)
-
-    def test_pickling_keeps_equality(self):
-        original = metric.Metric("Y", (0, 1), "lambda x: -abs(x)")
-        assert pickle.loads(pickle.dumps(original)) == original

@@ -76,27 +76,28 @@ def score(data, ensemble, profile, steepness=50, tolerance=0.5):
         raise
 
 
-def scored(data, ensemble, profile, steepness=50, tolerance=0.5):
-    """Like `score`, skipping the test when the beta cannot be tuned."""
-    scores = score(data, ensemble, profile, steepness, tolerance)
-    if scores is None:
-        pytest.skip("the exponential beta cannot be tuned on this data")
-    return scores
-
-
 def assert_in_unit_interval(scores):
     assert scores.notna().all()
     assert (scores <= 1 + TOL).all(), scores.tolist()
     assert (scores >= -TOL).all(), scores.tolist()
 
 
+# A single reference value has no spread: the exponential beta cannot be tuned on it
+# (see TestExponentialBetaComesFromTheReference), so there is nothing to score
+SCORABLE = [
+    pytest.param(profile, situation, id=f"{profile}-{situation}")
+    for profile in PROFILES
+    for situation in SITUATIONS
+    if (profile, situation) != ("exponential", "single reference value")
+]
+
+
 class TestScoresNeverExceed1:
-    @pytest.mark.parametrize("situation", SITUATIONS)
-    @pytest.mark.parametrize("profile", PROFILES)
+    @pytest.mark.parametrize("profile, situation", SCORABLE)
     @pytest.mark.parametrize("tolerance", TOLERANCES)
-    def test_scale_ensemble_situations(self, situation, profile, tolerance):
+    def test_scale_ensemble_situations(self, profile, situation, tolerance):
         data, ensemble = SITUATIONS[situation]
-        assert_in_unit_interval(scored(data, ensemble, profile, tolerance=tolerance))
+        assert_in_unit_interval(score(data, ensemble, profile, tolerance=tolerance))
 
     @pytest.mark.parametrize("steepness", STEEPNESSES)
     @pytest.mark.parametrize("situation", SITUATIONS)
@@ -130,11 +131,12 @@ class TestScoresNeverExceed1:
         assert_in_unit_interval(scores)
         assert scores.mean() == pytest.approx(0.5)
 
+    @pytest.mark.parametrize("profile", ["linear", "cubic"])
     @pytest.mark.parametrize("tolerance", TOLERANCES)
-    def test_data_as_its_own_reference_changes_nothing(self, tolerance):
+    def test_data_as_its_own_reference_changes_nothing(self, profile, tolerance):
         data = pd.Series([0.5, 1.5, 4.0, 2.0])
         config = ScoringConfig(
-            parameters=dict(profile="linear", tolerance_parameter=tolerance)
+            parameters=dict(profile=profile, tolerance_parameter=tolerance)
         )
         alone = compute_leaf_scores(data, MB, config=config)
         scaled = compute_leaf_scores(data, MB, scale_ensemble=data, config=config)
@@ -142,12 +144,11 @@ class TestScoresNeverExceed1:
 
 
 class TestRankingIsPreserved:
-    @pytest.mark.parametrize("situation", SITUATIONS)
-    @pytest.mark.parametrize("profile", PROFILES)
+    @pytest.mark.parametrize("profile, situation", SCORABLE)
     @pytest.mark.parametrize("steepness", STEEPNESSES)
-    def test_better_data_never_scores_lower(self, situation, profile, steepness):
+    def test_better_data_never_scores_lower(self, profile, situation, steepness):
         data, ensemble = SITUATIONS[situation]
-        scores = scored(data, ensemble, profile, steepness, tolerance=0.5)
+        scores = score(data, ensemble, profile, steepness, tolerance=0.5)
         best_first = np.argsort(np.abs(data), kind="stable")
         assert (np.diff(scores.to_numpy()[best_first]) <= TOL).all()
 

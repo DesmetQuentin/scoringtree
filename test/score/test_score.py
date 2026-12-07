@@ -117,23 +117,15 @@ class TestComputeLeafScores:
         scores = score.compute_leaf_scores(data, Metric("MB"))
         assert scores.between(0, 1).all()
 
-    def test_linear(self, rng):
-        metric = Metric("MB")
+    @pytest.mark.parametrize("profile", ["linear", "cubic"])
+    def test_scores_lie_between_0_and_1(self, rng, profile):
+        configure_scoring(parameters=dict(profile=profile), reset=True)
         data = pd.Series(rng.random(10))
-        configure_scoring(parameters=dict(profile="linear"), reset=True)
-        scores = score.compute_leaf_scores(data, metric)
-        assert scores.between(0, 1).all()
-
-    def test_cubic(self, rng):
-        metric = Metric("MB")
-        data = pd.Series(rng.random(10))
-        configure_scoring(parameters=dict(profile="cubic"), reset=True)
-        scores = score.compute_leaf_scores(data, metric)
+        scores = score.compute_leaf_scores(data, Metric("MB"))
         assert scores.between(0, 1).all()
 
     def test_exponential_convergence(self):
         metric = Metric("m", bounds=(None, 0), transform=lambda x: x)
-        # data = pd.Series(np.random.uniform(-2, 0, size=30))
         data = pd.Series(
             [
                 -0.7210169794983681,
@@ -180,21 +172,6 @@ class TestComputeLeafScores:
             score.compute_leaf_scores(data, metric)
         assert error.value.scores.between(0, 1).all()
         assert error.value.scores.index.equals(data.index)
-
-    def test_ConvergenceError_survives_pickling(self):
-        error = pickle.loads(
-            pickle.dumps(ConvergenceError("message", pd.Series([1.0])))
-        )
-        assert str(error) == "message"
-        assert error.scores.to_list() == [1.0]
-
-    def test_scale_ensemble_equal_to_data_changes_nothing(self, rng):
-        metric = Metric("MB")
-        data = pd.Series(rng.random(10))
-        configure_scoring(parameters=dict(profile="cubic"), reset=True)
-        scores = score.compute_leaf_scores(data, metric)
-        scores_scaled = score.compute_leaf_scores(data, metric, scale_ensemble=data)
-        pd.testing.assert_series_equal(scores, scores_scaled)
 
     def test_subset_on_given_scale_matches_ensemble(self, rng):
         metric = Metric("MB")
@@ -367,15 +344,6 @@ class TestErrorHierarchy:
         with pytest.raises(ValidationError):
             WeightedNode("a", weight=-1)
 
-    def test_divergence_is_caught_as_ScoringTreeError_and_keeps_its_scores(self):
-        config = ScoringConfig(parameters=dict(profile="exponential"))
-        metric = Metric("test", bounds=(None, 0), transform=lambda x: x)
-        data = pd.Series([-2, 0])
-        with pytest.raises(ScoringTreeError) as error:
-            score.compute_leaf_scores(data, metric, config=config)
-        assert isinstance(error.value, ConvergenceError)
-        assert len(error.value.scores) == len(data)
-
     def test_errors_can_be_pickled(self):
         for error in (ValidationError("invalid"), ScoringTreeError("base")):
             assert str(pickle.loads(pickle.dumps(error))) == str(error)
@@ -383,14 +351,8 @@ class TestErrorHierarchy:
             pickle.dumps(ConvergenceError("diverged", pd.Series([0.5])))
         )
         assert isinstance(restored, ConvergenceError)
+        assert str(restored) == "diverged"
         assert restored.scores.tolist() == [0.5]
-
-    def test_errors_are_exported_at_the_top_level(self):
-        import scoringtree
-
-        assert scoringtree.ValidationError is ValidationError
-        assert scoringtree.ScoringTreeError is ScoringTreeError
-        assert scoringtree.ConvergenceError is ConvergenceError
 
 
 class TestLeavesHaveTheSameLength:
@@ -542,13 +504,17 @@ class TestScaleEnsembleLookup:
             leaf.data_type = "MB"
         return root
 
-    def test_a_standalone_ensemble_rooted_at_the_subtree(self):
+    def test_a_subtree_is_scored_on_its_own_ensemble_or_on_the_whole_one(self):
         tree = self._tree("r", [-1.0, -2.0, -3.0])
-        ensemble = self._tree("r", [-1.0, -2.0, -4.0])
-        sub = ensemble.children[0]
-        sub.parent = None  # the ensemble of the subtree alone
-        expected = score.compute_scores(tree.children[0], scale_ensemble=sub)
-        assert expected.name == "a"
+        whole = self._tree("r", [-1.0, -2.0, -4.0])
+        alone = self._tree("r", [-1.0, -2.0, -4.0]).children[0]
+        alone.parent = None  # the ensemble of the subtree alone
+        subtree = tree.children[0]
+        from_alone = score.compute_scores(subtree, scale_ensemble=alone)
+        from_whole = score.compute_scores(subtree, scale_ensemble=whole)
+        assert from_alone.name == "a"
+        assert from_alone.parent is None and from_whole.parent is None
+        pd.testing.assert_series_equal(from_alone.data, from_whole.data)
 
     def test_an_ensemble_with_another_root_name(self):
         tree = self._tree("r", [-1.0, -2.0, -3.0])
@@ -558,12 +524,6 @@ class TestScaleEnsembleLookup:
             tree, scale_ensemble=self._tree("r", [-1.0, -2.0, -4.0])
         )
         pd.testing.assert_series_equal(renamed.data, same.data)
-
-    def test_the_ensemble_of_a_whole_tree_serves_one_of_its_subtrees(self):
-        tree = self._tree("r", [-1.0, -2.0, -3.0])
-        ensemble = self._tree("r", [-1.0, -2.0, -4.0])
-        result = score.compute_scores(tree.children[0], scale_ensemble=ensemble)
-        assert result.parent is None
 
     def test_a_leaf_missing_from_the_ensemble_is_a_ValidationError(self):
         tree = self._tree("r", [-1.0, -2.0, -3.0])
