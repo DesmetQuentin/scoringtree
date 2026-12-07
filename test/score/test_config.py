@@ -1,4 +1,5 @@
 import pickle
+import sys
 
 import pandas as pd
 import pytest
@@ -464,3 +465,16 @@ class TestMalformedYaml:
     def test_config_argument_which_is_not_a_mapping(self):
         with pytest.raises(TypeError, match="must be a mapping"):
             ScoringConfig(config=[1, 2])
+
+
+class TestConfigIsFinalAndMessagesAreExact:
+    @pytest.mark.skipif(sys.version_info < (3, 11), reason="__final__ is set from 3.11")
+    def test_the_class_is_final_so_replace_and_pickling_cannot_lose_a_subclass(self):
+        assert getattr(ScoringConfig, "__final__", False)
+
+    def test_beta_bounds_message_says_at_least_1(self):
+        with pytest.raises(ValidationError, match="at least 1"):
+            ScoringConfig(config=dict(exp_beta_bounds=(0.5, 30)))
+        assert ScoringConfig(config=dict(exp_beta_bounds=(1, 30))).parameters[
+            "exp_beta_bounds"
+        ] == (1, 30)

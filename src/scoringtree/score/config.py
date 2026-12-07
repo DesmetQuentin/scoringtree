@@ -2,7 +2,7 @@ import math
 import numbers
 import os
 from types import MappingProxyType
-from typing import Any, Dict, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Mapping, Optional, Tuple, Union, final
 
 import yaml
 
@@ -195,7 +195,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                 )
             if value[0] < 1 or value[1] < 1:
                 raise ValidationError(
-                    f"Provided '{key}' ({value}) out of range (bounds must be greater than 1)."
+                    f"Provided '{key}' ({value}) out of range (bounds must be at least 1)."
                 )
 
         elif key == "exp_beta_increments":
@@ -278,6 +278,7 @@ def _merge(
     return merged, merged_metrics
 
 
+@final
 class ScoringConfig:
     """Holds the parameters and the metrics used to compute scores.
 
