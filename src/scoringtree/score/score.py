@@ -467,6 +467,10 @@ def compute_scores(
 
         else:
             node.aggregate_children_data()
+            # The relative weights add up to 1 only up to rounding, which could push
+            # a weighted mean of scores a few ulps out of [0, 1]
+            assert node.data is not None
+            node.data = node.data.clip(0.0, 1.0)
             node.data_type = "Aggregated scores"
 
     # The copy of a subtree is still attached to a copy of the whole tree

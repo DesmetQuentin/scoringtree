@@ -231,12 +231,15 @@ class WeightedNode(Node):
                         f"{self.path_name} and its siblings."
                     )
 
-                weight_total = sum(sibling_weights)
+                # Dividing by the largest weight first keeps the sum finite, even
+                # for weights close to the largest float
+                largest = max(sibling_weights)
+                weight_total = sum(weight / largest for weight in sibling_weights)
 
                 assert weight_total > 0
                 for sibling in all_siblings:
                     assert sibling.weight is not None
-                    sibling._rweight = sibling.weight / weight_total
+                    sibling._rweight = (sibling.weight / largest) / weight_total
 
     def _compute_rweights(self) -> None:
         """Computes the relative weights for all nodes in the tree."""
@@ -292,8 +295,19 @@ class WeightedNode(Node):
                 f"Can't aggregate under {self.path_name}: no data for {missing}."
             )
 
-        # Summing series aligns them on their index: unmatched labels become NaN
+        # Summing series aligns them on their index: unmatched labels become NaN,
+        # and repeated labels are matched in all combinations
         indexes = [getattr(child.data, "index", None) for child in self.children]
+        repeated = [
+            child.name
+            for child, index in zip(self.children, indexes, strict=True)
+            if index is not None and not index.is_unique
+        ]
+        if repeated:
+            raise ValidationError(
+                f"Can't aggregate under {self.path_name}: the index of the data of "
+                f"{repeated} has repeated labels, so the values cannot be matched."
+            )
         if any(not _same_labels(indexes[0], index) for index in indexes[1:]):
             raise ValidationError(
                 f"Can't aggregate under {self.path_name}: the data of the children "
