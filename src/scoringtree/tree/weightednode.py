@@ -275,21 +275,15 @@ class WeightedNode(Node):
         assert self.__rweight is not None
         return self.__rweight
 
-    @property
-    def _rweight(self) -> float:
-        """Internal property for the relative weight."""
-        return self.rweight
-
-    @_rweight.setter
-    def _rweight(self, new_rweight: float) -> None:
-        """Internal setter for the relative weight."""
+    def _set_rweight(self, new_rweight: float) -> None:
+        """Stores the relative weight, which 'rweight' then returns as it is."""
         self.__rweight = new_rweight
         self._rweight_ready = True
 
     def _update_sibling_rweights(self) -> None:
         """Updates the relative weights of the node and its siblings."""
         if len(list(self.siblings)) == 0:
-            self._rweight = 1.0
+            self._set_rweight(1.0)
 
         else:
             all_siblings = list(self.siblings) + [self]
@@ -299,7 +293,7 @@ class WeightedNode(Node):
             ]
             if not sibling_weights:
                 for sibling in all_siblings:
-                    sibling._rweight = 1 / n_siblings
+                    sibling._set_rweight(1 / n_siblings)
 
             else:
                 if len(sibling_weights) != n_siblings:
@@ -316,7 +310,7 @@ class WeightedNode(Node):
                 assert weight_total > 0
                 for sibling in all_siblings:
                     assert sibling.weight is not None
-                    sibling._rweight = (sibling.weight / largest) / weight_total
+                    sibling._set_rweight((sibling.weight / largest) / weight_total)
 
     def _compute_rweights(self) -> None:
         """Computes the relative weights for all nodes in the tree."""

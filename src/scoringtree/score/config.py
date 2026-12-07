@@ -224,7 +224,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                     f"Provided '{key}' ({value}) out of range (must be strictly positive)."
                 )
 
-        elif key in {"exp_metric_target", "exp_tuning_metric"}:
+        else:  # 'exp_metric_target' or 'exp_tuning_metric', the only keys left
             if isinstance(value, str):
                 try:
                     compile_expression(value)

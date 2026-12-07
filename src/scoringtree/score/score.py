@@ -427,9 +427,8 @@ def _compute_leaf_scores(
         )
     elif profile == "cubic":
         return _apply_cubic_scoring(data, config)
-    elif profile == "linear":
-        return _apply_linear_scoring(data, config)
-    raise ValidationError(f"Unknown scoring profile '{profile}'.")  # pragma: no cover
+    # "linear": ScoringConfig refuses any other profile
+    return _apply_linear_scoring(data, config)
 
 
 def _find_in_ensemble(
