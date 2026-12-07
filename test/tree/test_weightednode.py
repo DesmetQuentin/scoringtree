@@ -457,3 +457,23 @@ class TestDeletingChildren:
         kids = [WeightedNode("b", weight=1), WeightedNode("c", weight=3)]
         root.children = kids
         assert [kid.rweight for kid in root.children] == [0.25, 0.75]
+
+
+class TestDataIsCopiedWhateverItsKind:
+    @pytest.mark.parametrize(
+        "make",
+        [np.array, list, tuple, pd.Index],
+        ids=["ndarray", "list", "tuple", "Index"],
+    )
+    def test_editing_the_callers_object_does_not_change_the_node(self, make):
+        source = make([1.0, 2.0])
+        node = WeightedNode("n", data=source)
+        if isinstance(source, np.ndarray):
+            source[0] = 99.0
+        elif isinstance(source, list):
+            source[0] = 99.0
+        assert node.data.tolist() == [1.0, 2.0]
+
+    def test_ragged_data_raises_ValidationError(self):
+        with pytest.raises(ValidationError, match="regular"):
+            WeightedNode("n", data=[[1], [1, 2]])
