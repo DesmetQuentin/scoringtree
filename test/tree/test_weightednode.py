@@ -411,3 +411,30 @@ class TestRepresentation:
     def test_name_is_required(self):
         with pytest.raises(TypeError):
             WeightedNode()
+
+
+class TestSetAttrs:
+    def test_data_given_to_set_attrs_is_kept_as_a_Series(self):
+        node = WeightedNode("n")
+        node.set_attrs({"data": [1.0, 2.0], "data_type": "MB", "weight": 2})
+        assert node.data.tolist() == [1.0, 2.0]
+        assert (node.data_type, node.weight) == ("MB", 2)
+
+    def test_bigtree_helpers_keep_the_data(self):
+        from bigtree import add_dict_to_tree_by_path
+
+        root = bash_to_tree("a/b")
+        add_dict_to_tree_by_path(
+            root, {"a/b": {"data": [-1.0, -2.0], "data_type": "MB", "weight": 2}}
+        )
+        assert root.children[0].data.tolist() == [-1.0, -2.0]
+        assert root.children[0].weight == 2
+
+    def test_a_refused_value_changes_nothing(self):
+        node = WeightedNode("n", weight=1)
+        with pytest.raises(TypeError):
+            node.set_attrs({"weight": 5, "data": {1.0, 2.0}})
+        assert node.weight == 1 and node.data is None
+        with pytest.raises(ValidationError):
+            node.set_attrs({"data": [1.0], "weight": -1})
+        assert node.weight == 1 and node.data is None
