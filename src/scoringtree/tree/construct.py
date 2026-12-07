@@ -20,6 +20,7 @@ from bigtree import polars_to_tree_by_relation as bt_polars_to_tree_by_relation
 from bigtree import str_to_tree as bt_str_to_tree
 from braceexpand import braceexpand
 
+from ..errors import ValidationError
 from .weightednode import WeightedNode
 
 if TYPE_CHECKING:
@@ -737,7 +738,9 @@ def bash_to_tree(
         node_type (Type[T]): node type of tree to be created, defaults to 'WeightedNode'
     """
     if not bash_string:
-        raise ValueError("Bash string does not contain any data, check 'bash_string'.")
+        raise ValidationError(
+            "Bash string does not contain any data, check 'bash_string'."
+        )
     return list_to_tree(
         list(braceexpand(bash_string)),
         sep="/",
@@ -777,7 +780,7 @@ def _remove_comments(
         str: The line of text with comments removed, preserving the content within quotes.
 
     Raises:
-        ValueError: If the 'line' contains both 'comment_char' and the reserved 'quote_ph' placeholder.
+        ValidationError: If the 'line' contains both 'comment_char' and the reserved 'quote_ph' placeholder.
     """
     if comment_char not in line:
         if quote_ph in line:
@@ -790,7 +793,7 @@ def _remove_comments(
             )
         return line
     if quote_ph in line:
-        raise ValueError(
+        raise ValidationError(
             f"'line' contains the reserved placeholder 'quote_ph' = {quote_ph!r}. Please use a different string."
         )
 
@@ -901,7 +904,7 @@ def file_to_tree(
         T: The root node of the generated tree.
 
     Raises:
-        ValueError: If 'tree_format' is not one of "str", "newick", "bash".
+        ValidationError: If 'tree_format' is not one of "str", "newick", "bash".
     """
 
     def tree_file_to_str(
@@ -1000,7 +1003,7 @@ def file_to_tree(
         )
 
     else:
-        raise ValueError(
+        raise ValidationError(
             f"Provided 'tree_format' ({tree_format}) not in {tuple(['str', 'newick', 'bash'])}."
         )
 

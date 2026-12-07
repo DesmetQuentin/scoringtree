@@ -1,7 +1,7 @@
 from importlib.metadata import version
 
+from .errors import ConvergenceError, ScoringTreeError, ValidationError
 from .score import (
-    ConvergenceError,
     Metric,
     ScoringConfig,
     compute_leaf_scores,

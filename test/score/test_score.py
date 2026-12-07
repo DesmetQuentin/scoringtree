@@ -8,6 +8,9 @@ from scoringtree import (
     ConvergenceError,
     Metric,
     ScoringConfig,
+    ScoringTreeError,
+    ValidationError,
+    WeightedNode,
     bash_to_tree,
     configure_scoring,
 )
@@ -342,3 +345,49 @@ class TestComputeScores:
         with pytest.raises(ValueError, match="/a/b.*Perfect ensemble"):
             score.compute_scores(root)
         assert (score.compute_scores(root, on_perfect="one").data == 1).all()
+
+
+class TestErrorHierarchy:
+    def test_errors_derive_from_the_common_base_and_from_the_built_ins(self):
+        assert issubclass(ValidationError, ScoringTreeError)
+        assert issubclass(ValidationError, ValueError)
+        assert issubclass(ConvergenceError, ScoringTreeError)
+        assert issubclass(ConvergenceError, RuntimeError)
+
+    def test_invalid_data_is_caught_as_any_of_them(self):
+        for error in (ValidationError, ScoringTreeError, ValueError):
+            with pytest.raises(error):
+                score.compute_leaf_scores(pd.Series([], dtype=float), Metric("MB"))
+
+    def test_invalid_configuration_raises_ValidationError(self):
+        with pytest.raises(ValidationError):
+            ScoringConfig(config=dict(profile="typo"))
+
+    def test_invalid_weight_raises_ValidationError(self):
+        with pytest.raises(ValidationError):
+            WeightedNode("a", weight=-1)
+
+    def test_divergence_is_caught_as_ScoringTreeError_and_keeps_its_scores(self):
+        config = ScoringConfig(config=dict(profile="exponential"))
+        metric = Metric("test", bounds=(None, 0), transform=lambda x: x)
+        data = pd.Series([-2, 0])
+        with pytest.raises(ScoringTreeError) as error:
+            score.compute_leaf_scores(data, metric, config=config)
+        assert isinstance(error.value, ConvergenceError)
+        assert len(error.value.scores) == len(data)
+
+    def test_errors_can_be_pickled(self):
+        for error in (ValidationError("invalid"), ScoringTreeError("base")):
+            assert str(pickle.loads(pickle.dumps(error))) == str(error)
+        restored = pickle.loads(
+            pickle.dumps(ConvergenceError("diverged", pd.Series([0.5])))
+        )
+        assert isinstance(restored, ConvergenceError)
+        assert restored.scores.tolist() == [0.5]
+
+    def test_errors_are_exported_at_the_top_level(self):
+        import scoringtree
+
+        assert scoringtree.ValidationError is ValidationError
+        assert scoringtree.ScoringTreeError is ScoringTreeError
+        assert scoringtree.ConvergenceError is ConvergenceError

@@ -5,6 +5,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 
 import yaml
 
+from ..errors import ValidationError
 from .expression import compile_expression
 from .metric import Metric
 
@@ -41,13 +42,13 @@ def _read_yaml(yaml_file: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         The two sections, empty if absent.
 
     Raises:
-        ValueError: If the file holds any other section.
+        ValidationError: If the file holds any other section.
     """
     with open(yaml_file, "r", encoding="utf-8") as file:
         data = yaml.safe_load(file) or {}
     unknown = set(data) - {"config", "metrics"}
     if unknown:
-        raise ValueError(
+        raise ValidationError(
             f"Unknown section(s) {sorted(unknown)} in '{yaml_file}' "
             "(expected 'config' and 'metrics')."
         )
@@ -63,7 +64,7 @@ def _to_metrics(metrics: Dict[str, Any]) -> Dict[str, Metric]:
             specification.setdefault("name", name)
             metric = Metric(**specification)
         if metric.name != name:
-            raise ValueError(
+            raise ValidationError(
                 f"The metric given as '{name}' is named '{metric.name}': both must match."
             )
         result[name] = metric
@@ -75,12 +76,12 @@ def _check_real(key: str, value: Any) -> None:
 
     Raises:
         TypeError: If the value is not a real number.
-        ValueError: If the value is NaN or infinite.
+        ValidationError: If the value is NaN or infinite.
     """
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise TypeError(f"Provided '{key}' ({value!r}) must be a real number.")
     if not math.isfinite(value):
-        raise ValueError(f"Provided '{key}' ({value}) must be finite.")
+        raise ValidationError(f"Provided '{key}' ({value}) must be finite.")
 
 
 def _check_real_sequence(key: str, value: Any) -> None:
@@ -88,7 +89,7 @@ def _check_real_sequence(key: str, value: Any) -> None:
 
     Raises:
         TypeError: If the value is not a list or a tuple, or holds other values than real numbers.
-        ValueError: If a number is NaN or infinite.
+        ValidationError: If a number is NaN or infinite.
     """
     if not isinstance(value, (list, tuple)):
         raise TypeError(f"Provided '{key}' ({value!r}) must be a list or a tuple.")
@@ -109,7 +110,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
     Raises:
         TypeError: If a numeric parameter is not a real number (or a list of
             them), or if a metric expression is neither a string nor callable.
-        ValueError: If any of the following conditions are met:
+        ValidationError: If any of the following conditions are met:
             - A numeric parameter is NaN or infinite.
             - A key is unknown.
             - The 'profile' parameter is not one of "exponential", "cubic", or "linear".
@@ -122,7 +123,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
     valid_keys = _default_parameters().keys()
     for key, value in config.items():
         if key not in valid_keys:
-            raise ValueError(
+            raise ValidationError(
                 f"Unknown configuration key '{key}' (valid keys: {sorted(valid_keys)})."
             )
 
@@ -132,49 +133,49 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                 "cubic",
                 "linear",
             }:
-                raise ValueError(
+                raise ValidationError(
                     f"Provided '{key}' ({value}) not in {tuple(['exponential', 'cubic', 'linear'])}."
                 )
 
         elif key == "cubic_steepness":
             _check_real(key, value)
             if value < 0 or value > 100:
-                raise ValueError(
+                raise ValidationError(
                     f"Provided '{key}' ({value}) out of range (must range between 0 and 100)."
                 )
 
         elif key == "tolerance_parameter":
             _check_real(key, value)
             if value < 0 or value >= 1:
-                raise ValueError(
+                raise ValidationError(
                     f"Provided '{key}' ({value}) out of range (must range between 0 and 1, excluding 1)."
                 )
 
         elif key == "exp_beta_bounds":
             _check_real_sequence(key, value)
             if len(value) != 2:
-                raise ValueError(f"Provided '{key}' ({value}) is not a pair.")
+                raise ValidationError(f"Provided '{key}' ({value}) is not a pair.")
             if value[1] <= value[0]:
-                raise ValueError(
+                raise ValidationError(
                     f"Provided '{key}' ({value}) inconsistent (lower bound is needed first)."
                 )
             if value[0] < 1 or value[1] < 1:
-                raise ValueError(
+                raise ValidationError(
                     f"Provided '{key}' ({value}) out of range (bounds must be greater than 1)."
                 )
 
         elif key == "exp_beta_increments":
             _check_real_sequence(key, value)
             if len(value) == 0:
-                raise ValueError(f"Provided '{key}' ({value}) is empty.")
+                raise ValidationError(f"Provided '{key}' ({value}) is empty.")
             if len(value) > 1 and not all(
                 value[i] < value[i - 1] for i in range(1, len(value))
             ):
-                raise ValueError(
+                raise ValidationError(
                     f"Provided '{key}' ({value}) inconsistent (must be in decreasing order)."
                 )
             if any(v <= 0 for v in value):
-                raise ValueError(
+                raise ValidationError(
                     f"Provided '{key}' ({value}) out of range (must be strictly positive)."
                 )
 
@@ -183,7 +184,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                 try:
                     compile_expression(value)
                 except ValueError as e:
-                    raise ValueError(
+                    raise ValidationError(
                         f"Provided '{key}' ({value}) is rejected: {e}."
                     ) from e
             elif not callable(value):
@@ -196,12 +197,12 @@ def _check_compatibility(parameters: Mapping[str, Any]) -> None:
     """Verifies compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
 
     Raises:
-        ValueError: If the parameters are incompatible (first increment larger than the range).
+        ValidationError: If the parameters are incompatible (first increment larger than the range).
     """
     if parameters["exp_beta_increments"][0] > (
         parameters["exp_beta_bounds"][1] - parameters["exp_beta_bounds"][0]
     ):
-        raise ValueError(
+        raise ValidationError(
             "Incompatible 'exp_beta_increments' "
             f"({parameters['exp_beta_increments']}) and 'exp_beta_bounds' "
             f"({parameters['exp_beta_bounds']}): the first increment must be "
@@ -279,7 +280,7 @@ class ScoringConfig:
 
         Raises:
             TypeError: If a parameter, or a metric, has an invalid type.
-            ValueError: If there are issues with the parameters or compatibility between them.
+            ValidationError: If there are issues with the parameters or compatibility between them.
             OSError: If the YAML file cannot be read.
         """
         parameters, merged_metrics = _merge(
@@ -323,7 +324,7 @@ class ScoringConfig:
 
         Raises:
             TypeError: If a parameter, or a metric, has an invalid type.
-            ValueError: If there are issues with the parameters or compatibility between them.
+            ValidationError: If there are issues with the parameters or compatibility between them.
             OSError: If the YAML file cannot be read.
         """
         parameters, merged_metrics = _merge(
@@ -402,7 +403,7 @@ def configure(
 
     Raises:
         TypeError: If a parameter, or a metric, has an invalid type.
-        ValueError: If there are issues with the configuration parameters or compatibility between them.
+        ValidationError: If there are issues with the configuration parameters or compatibility between them.
         OSError: If the YAML file cannot be read.
     """
     global _default_config
