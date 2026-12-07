@@ -334,3 +334,32 @@ class TestRefusedNodesLeaveNothingBehind:
         assert node.parent is root
         assert node.rweight == 0.75
         assert node.data.tolist() == [1.0, 2.0]
+
+
+class TestRelativeWeightsOfExtremeWeights:
+    def test_weights_whose_sum_overflows_keep_their_proportions(self):
+        root = bash_to_tree("a/{b,c}")
+        for child in root.children:
+            child.weight = 1e308
+        assert [child.rweight for child in root.children] == [0.5, 0.5]
+
+    def test_unequal_huge_weights(self):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].weight = 1.5e308
+        root.children[1].weight = 0.5e308
+        assert [child.rweight for child in root.children] == pytest.approx([0.75, 0.25])
+
+    def test_tiny_weights(self):
+        root = bash_to_tree("a/{b,c}")
+        root.children[0].weight = 5e-324
+        root.children[1].weight = 5e-324
+        assert [child.rweight for child in root.children] == [0.5, 0.5]
+
+
+def test_repeated_index_labels_cannot_be_aggregated():
+    root = bash_to_tree("a/{b,c}")
+    root.children[0].data = pd.Series([1.0, 2.0, 3.0], index=[0, 0, 1])
+    root.children[1].data = pd.Series([1.0, 2.0, 3.0], index=[0, 1, 1])
+    with pytest.raises(ValidationError, match="repeated labels"):
+        root.aggregate_children_data()
+    assert root.data is None

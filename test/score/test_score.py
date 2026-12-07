@@ -452,3 +452,33 @@ class TestLeafScoresInputs:
     def test_no_data_is_refused(self):
         with pytest.raises(ValidationError, match="no data"):
             score.compute_leaf_scores(None, Metric("MB"))
+
+
+class TestAggregatedScoresStayInRange:
+    def test_rounding_of_the_relative_weights_cannot_exceed_1(self):
+        # Found by random search: these relative weights add up to 1.0000000000000002
+        weights = [
+            8.165827100667013,
+            3.325787499389463,
+            3.2811233408627394,
+            7.571370077066449,
+            9.790644480897626,
+            9.690071660658997,
+        ]
+        root = bash_to_tree("r/{a,b,c,d,e,f}")
+        for child, weight in zip(root.children, weights, strict=True):
+            child.weight = weight
+            child.data = [0.0]  # perfect: every leaf scores exactly 1
+            child.data_type = "MB"
+        result = score.compute_scores(root, on_perfect="one")
+        assert all(child.data.tolist() == [1.0] for child in result.children)
+        assert result.data.tolist() == [1.0]
+
+    def test_huge_weights_do_not_zero_the_scores(self):
+        root = bash_to_tree("r/{a,b}")
+        for child in root.children:
+            child.weight = 1e308
+            child.data = [-1.0, -2.0]
+            child.data_type = "MB"
+        result = score.compute_scores(root)
+        assert result.data.tolist() == pytest.approx(result.children[0].data.tolist())
