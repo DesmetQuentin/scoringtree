@@ -67,6 +67,11 @@ ignore = ["E501"]
 files = ["src"]
 check_untyped_defs = true
 
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
+
 [tool.pytest.ini_options]
 testpaths = ["test", "src"]
 addopts = "--doctest-modules --strict-markers --cov=scoringtree --cov-branch --cov-report=term-missing"
