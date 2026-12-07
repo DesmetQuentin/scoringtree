@@ -388,3 +388,26 @@ class TestDataIsNotSharedWithTheCaller:
         io.dataframe_to_data(root, frame)
         frame.loc[0, "/a/x"] = 99.0
         assert root.children[0].data.tolist() == [1.0, 2.0]
+
+
+class TestRepresentation:
+    def test_repr_summarizes_the_data(self):
+        node = WeightedNode("a", weight=1, data=list(range(100)), data_type="MB")
+        text = repr(node)
+        assert "\n" not in text
+        assert "data=<100 values, int64>" in text
+        assert "weight=1" in text and "data_type=MB" in text
+
+    def test_repr_without_data(self):
+        assert repr(WeightedNode("a")) == (
+            "WeightedNode(/a, data=None, data_type=None, weight=None)"
+        )
+
+    def test_describe_never_returns_the_private_storage(self):
+        names = [name for name, _ in WeightedNode("a", weight=1, data=[1.0]).describe()]
+        assert "_data" not in names and "_weight" not in names
+        assert "data" in names and "weight" in names
+
+    def test_name_is_required(self):
+        with pytest.raises(TypeError):
+            WeightedNode()
