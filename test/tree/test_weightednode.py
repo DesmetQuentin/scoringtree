@@ -1,8 +1,9 @@
+import numpy as np
 import pandas as pd
 import pytest
 from bigtree import add_dict_to_tree_by_path, find_name, preorder_iter
 
-from scoringtree import bash_to_tree
+from scoringtree import ValidationError, bash_to_tree
 from scoringtree.tree.export import print_tree
 from scoringtree.tree.weightednode import WeightedNode
 
@@ -48,13 +49,13 @@ class TestWeightedNode:
         assert actual == expected
 
     def test_str_data(self):
-        node = WeightedNode("name", data=1)
+        node = WeightedNode("name", data=[1])
         actual = str(node)
         expected = "WeightedNode(name=name), contains data"
         assert actual == expected
 
     def test_str_datatype(self):
-        node = WeightedNode("name", data=1, data_type="ID")
+        node = WeightedNode("name", data=[1], data_type="ID")
         actual = str(node)
         expected = "WeightedNode(name=name), contains ID data"
         assert actual == expected
@@ -105,7 +106,7 @@ class TestWeightedNode:
         )
 
     def test_show(self, capture):
-        node = WeightedNode("name", weight=1, data=1, data_type="ID")
+        node = WeightedNode("name", weight=1, data=[1], data_type="ID")
         expected = capture(print_tree, node)
         actual = capture(node.show)
         assert actual == expected
@@ -114,7 +115,7 @@ class TestWeightedNode:
         root = bash_to_tree("a/{b,c}")
         for i, node in enumerate(preorder_iter(root)):
             node.data_type = "ID"
-            node.data = i
+            node.data = [i]
         for node in preorder_iter(root):
             assert node.data_type is not None
             assert node.data is not None
@@ -135,29 +136,29 @@ class TestWeightedNode:
         root = bash_to_tree("a/{b,c}")
         for i, node in enumerate(root.children):
             node.data_type = "Score"
-            node.data = i
+            node.data = [i]
         assert root.data_type is None
         assert root.data is None
         root.aggregate_children_data()
         assert root.data_type == "Score aggregation"
-        assert root.data == 0.5
+        assert root.data.tolist() == [0.5]
 
     def test_aggregate_children_data_with_same_base_datatypes(self):
         root = bash_to_tree("a/{b,c}")
         for i, node in enumerate(root.children):
             node.data_type = f"Score ({node.name})"
-            node.data = i
+            node.data = [i]
         assert root.data_type is None
         assert root.data is None
         root.aggregate_children_data()
         assert root.data_type == "Score aggregation"
-        assert root.data == 0.5
+        assert root.data.tolist() == [0.5]
 
     def test_aggregate_children_data_with_different_datatypes(self):
         root = bash_to_tree("a/{b,c}")
         for i, node in enumerate(root.children):
             node.data_type = f"Score {node.name}"
-            node.data = i
+            node.data = [i]
         assert root.data_type is None
         assert root.data is None
         root.aggregate_children_data()
@@ -165,7 +166,7 @@ class TestWeightedNode:
             root.data_type
             == f"Aggregation from {tuple([child.data_type for child in root.children])}"
         )
-        assert root.data == 0.5
+        assert root.data.tolist() == [0.5]
 
     def test_aggregate_children_data_with_different_indexes_raises_ValueError(self):
         root = bash_to_tree("a/{b,c}")
@@ -183,15 +184,6 @@ class TestWeightedNode:
         pd.testing.assert_series_equal(
             root.data.sort_index(), pd.Series([1.5, 3.0], index=["x", "y"])
         )
-
-    def test_aggregate_children_data_mixing_series_and_scalars_raises_ValueError(
-        self,
-    ):
-        root = bash_to_tree("a/{b,c}")
-        root.children[0].data = pd.Series([1.0, 2.0])
-        root.children[1].data = 1.0
-        with pytest.raises(ValueError, match="same index"):
-            root.aggregate_children_data()
 
     def test_update_parent(self):
         root_source = bash_to_tree("d/{e,f}")
@@ -241,9 +233,9 @@ class TestWeightedNode:
     def test_aggregate_children_data_without_datatype(self):
         root = bash_to_tree("a/{b,c}")
         for node in root.children:
-            node.data = 1
+            node.data = [1]
         root.aggregate_children_data()
-        assert root.data == 1
+        assert root.data.tolist() == [1]
 
     def test_weight_added_by_bigtree_helpers_is_taken_into_account(self):
         root = bash_to_tree("a/{b,c}")
@@ -255,3 +247,53 @@ class TestWeightedNode:
 def test_empty_data_is_renamed_clear_data():
     assert not hasattr(WeightedNode, "empty_data")
     assert callable(WeightedNode.clear_data)
+
+
+class TestData:
+    @pytest.mark.parametrize(
+        "value",
+        [
+            pd.Series([1.0, 2.0]),
+            np.array([1.0, 2.0]),
+            [1.0, 2.0],
+            (1.0, 2.0),
+            range(2),
+            pd.Index([1.0, 2.0]),
+        ],
+    )
+    def test_ordered_one_dimensional_collections_are_stored_as_a_Series(self, value):
+        node = WeightedNode("n", data=value)
+        assert isinstance(node.data, pd.Series)
+        assert len(node.data) == 2
+        node.data = None
+        assert node.data is None
+        node.data = value
+        assert isinstance(node.data, pd.Series)
+
+    def test_a_Series_is_kept_with_its_index(self):
+        series = pd.Series([1.0, 2.0], index=["x", "y"])
+        assert WeightedNode("n", data=series).data is series
+
+    @pytest.mark.parametrize(
+        "value", [{1.0, 2.0}, frozenset([1.0]), {"a": 1.0}, 1, 2.5, "ab"]
+    )
+    def test_unordered_or_scalar_data_raises_TypeError(self, value):
+        with pytest.raises(TypeError, match="ordered one-dimensional"):
+            WeightedNode("n", data=value)
+        node = WeightedNode("n")
+        with pytest.raises(TypeError, match="ordered one-dimensional"):
+            node.data = value
+        assert node.data is None
+
+    @pytest.mark.parametrize(
+        "value",
+        [[[1.0, 2.0], [3.0, 4.0]], np.zeros((2, 2)), np.array(1.0)],
+    )
+    def test_multi_dimensional_data_raises_ValidationError(self, value):
+        with pytest.raises(ValidationError, match="one-dimensional"):
+            WeightedNode("n", data=value)
+
+    def test_data_survives_copy_and_is_reported_by_describe(self):
+        node = WeightedNode("n", data=[1.0, 2.0])
+        assert node.copy().data.tolist() == [1.0, 2.0]
+        assert dict(node.describe(exclude_prefix="_"))["data"].tolist() == [1.0, 2.0]

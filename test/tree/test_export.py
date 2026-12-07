@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from scoringtree import bash_to_tree, nested_dict_to_tree
@@ -103,7 +104,7 @@ class TestPrintTree:
                             "age": 35,
                             "weight": 35,
                             "children": [
-                                {"name": "g", "data": 3},
+                                {"name": "g", "data": pd.Series([3])},
                             ],
                         },
                     ],
@@ -112,7 +113,7 @@ class TestPrintTree:
                     "name": "c",
                     "weight": 60,
                     "children": [
-                        {"name": "f", "data": 4.3},
+                        {"name": "f", "data": pd.Series([4.3])},
                     ],
                 },
             ],
@@ -137,7 +138,7 @@ class TestPrintTree:
                             "age": 35,
                             "weight": 35,
                             "children": [
-                                {"name": "g", "data": 3},
+                                {"name": "g", "data": pd.Series([3])},
                             ],
                         },
                     ],
@@ -146,7 +147,7 @@ class TestPrintTree:
                     "name": "c",
                     "weight": 60,
                     "children": [
-                        {"name": "f", "data": 4.3},
+                        {"name": "f", "data": pd.Series([4.3])},
                     ],
                 },
             ],
