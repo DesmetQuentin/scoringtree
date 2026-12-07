@@ -1,0 +1,53 @@
+"""The constructors are typed: the node class is inferred with and without node_type."""
+
+import pytest
+
+mypy_api = pytest.importorskip("mypy.api")
+
+SNIPPET = """
+from scoringtree import (
+    WeightedNode, bash_to_tree, dict_to_tree, list_to_tree, str_to_tree,
+    newick_to_tree, dir_to_tree, file_to_tree, list_to_tree_by_relation,
+)
+
+class MyNode(WeightedNode): ...
+
+reveal_type(bash_to_tree("a/{b,c}"))
+reveal_type(bash_to_tree("a/{b,c}", node_type=MyNode))
+reveal_type(dict_to_tree({"a": {}}))
+reveal_type(dict_to_tree({"a": {}}, node_type=MyNode))
+reveal_type(list_to_tree(["a/b"]))
+reveal_type(list_to_tree_by_relation([("a", "b")]))
+reveal_type(list_to_tree_by_relation([("a", "b")], node_type=MyNode))
+reveal_type(str_to_tree("a"))
+reveal_type(newick_to_tree("(a,b)c"))
+reveal_type(dir_to_tree("."))
+reveal_type(file_to_tree("f.txt", node_type=MyNode))
+"""
+
+
+def test_node_class_is_inferred(tmp_path):
+    source = tmp_path / "snippet.py"
+    source.write_text(SNIPPET)
+    stdout, _, _ = mypy_api.run(
+        [str(source), "--cache-dir", str(tmp_path / "cache"), "--no-error-summary"]
+    )
+    assert "error" not in stdout, stdout
+    revealed = [
+        line.split('Revealed type is "')[1].rstrip('"')
+        for line in stdout.splitlines()
+        if "Revealed type" in line
+    ]
+    assert revealed == [
+        "scoringtree.tree.weightednode.WeightedNode",
+        "snippet.MyNode",
+        "scoringtree.tree.weightednode.WeightedNode",
+        "snippet.MyNode",
+        "scoringtree.tree.weightednode.WeightedNode",
+        "scoringtree.tree.weightednode.WeightedNode",
+        "snippet.MyNode",
+        "scoringtree.tree.weightednode.WeightedNode",
+        "scoringtree.tree.weightednode.WeightedNode",
+        "scoringtree.tree.weightednode.WeightedNode",
+        "snippet.MyNode",
+    ]
