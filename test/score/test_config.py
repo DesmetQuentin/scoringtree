@@ -150,6 +150,44 @@ class TestScoreConfig:
                 configure_scoring(config=config, reset=True)
 
 
+@pytest.mark.parametrize(
+    "config, error",
+    [
+        (dict(tolerance_parameter=float("nan")), ValueError),
+        (dict(cubic_steepness=float("nan")), ValueError),
+        (dict(cubic_steepness=float("inf")), ValueError),
+        (dict(cubic_steepness="50"), TypeError),
+        (dict(cubic_steepness=True), TypeError),
+        (dict(tolerance_parameter=None), TypeError),
+        (dict(exp_beta_bounds=(1, float("inf"))), ValueError),
+        (dict(exp_beta_bounds=(float("nan"), 2)), ValueError),
+        (dict(exp_beta_bounds=2), TypeError),
+        (dict(exp_beta_bounds=(1, "2")), TypeError),
+        (dict(exp_beta_increments=0.1), TypeError),
+        (dict(exp_beta_increments=[1, float("nan")]), ValueError),
+        (dict(exp_beta_increments=[1, "0.1"]), TypeError),
+        (dict(profile=["cubic"]), ValueError),
+        (dict(profile=None), ValueError),
+    ],
+)
+def test_non_finite_and_mistyped_parameters_are_refused(config, error):
+    with pytest.raises(error):
+        configure_scoring(config=config)
+
+
+def test_numpy_numbers_are_valid_parameters():
+    import numpy as np
+
+    configure_scoring(
+        config=dict(
+            cubic_steepness=np.float64(20),
+            tolerance_parameter=np.float32(0.25),
+            exp_beta_bounds=(np.int64(1), np.int64(10)),
+            exp_beta_increments=[np.float64(1), 0.1],
+        )
+    )
+
+
 def snapshot():
     return dict(_config.config), dict(_config.metrics)
 
