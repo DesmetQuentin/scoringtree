@@ -1,4 +1,4 @@
-.PHONY: install test lint format check build pre-commit
+.PHONY: install test lint format check build docs docs-serve pre-commit
 
 install:
 	uv sync --all-extras
@@ -19,6 +19,12 @@ check: lint test
 
 build:
 	uv build
+
+docs:
+	uv run --group docs zensical build --clean --strict
+
+docs-serve:
+	uv run --group docs zensical serve
 
 pre-commit:
 	uv run pre-commit run --all-files

@@ -9,3 +9,5 @@ coverage.xml
 .mypy_cache/
 .ruff_cache/
 .hypothesis/
+.cache/
+site/
