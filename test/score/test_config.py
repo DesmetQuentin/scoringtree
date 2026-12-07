@@ -1,3 +1,5 @@
+import pickle
+
 import pandas as pd
 import pytest
 
@@ -8,8 +10,8 @@ from scoringtree import (
     compute_leaf_scores,
     compute_scores,
     configure_scoring,
+    get_default_config,
 )
-from scoringtree.score import _config
 
 
 class TestScoreConfig:
@@ -189,7 +191,8 @@ def test_numpy_numbers_are_valid_parameters():
 
 
 def snapshot():
-    return dict(_config.config), dict(_config.metrics)
+    config = get_default_config()
+    return dict(config.parameters), dict(config.metrics)
 
 
 @pytest.mark.parametrize(
@@ -234,14 +237,14 @@ def test_metrics_can_mix_objects_and_dictionaries():
     configure_scoring(
         metrics={"a": Metric(name="a"), "b": dict(bounds=(0, None))},
     )
-    assert _config.metrics["b"].bounds == (0, None)
+    assert get_default_config().metrics["b"].bounds == (0, None)
 
 
 class TestScoringConfig:
     def test_is_independent_from_the_default(self):
         linear = ScoringConfig(config=dict(profile="linear"))
-        assert linear.config["profile"] == "linear"
-        assert _config.config["profile"] == "cubic"
+        assert linear.parameters["profile"] == "linear"
+        assert get_default_config().parameters["profile"] == "cubic"
 
     def test_two_configurations_give_independent_results(self):
         data = pd.Series([-0.2, -1.0, -1.8])
@@ -275,3 +278,152 @@ class TestScoringConfig:
 def test_metric_named_differently_from_its_key_raises_ValueError(metrics):
     with pytest.raises(ValueError, match="'a'.*'b'"):
         configure_scoring(metrics=metrics)
+
+
+class TestScoringConfigIsImmutable:
+    def test_attributes_cannot_be_reassigned_or_deleted(self):
+        config = ScoringConfig()
+        with pytest.raises(AttributeError, match="replace"):
+            config.parameters = {}
+        with pytest.raises(AttributeError, match="replace"):
+            config.anything = 1
+        with pytest.raises(AttributeError, match="replace"):
+            del config.parameters
+
+    def test_parameters_and_metrics_are_read_only(self):
+        config = ScoringConfig()
+        with pytest.raises(TypeError):
+            config.parameters["profile"] = "typo"
+        with pytest.raises(TypeError):
+            config.metrics["new"] = Metric(name="new")
+        assert config.parameters["profile"] == "cubic"
+
+    def test_sequences_are_tuples(self):
+        config = ScoringConfig(
+            config=dict(exp_beta_bounds=[1, 10], exp_beta_increments=[1, 0.1])
+        )
+        assert config.parameters["exp_beta_bounds"] == (1, 10)
+        assert config.parameters["exp_beta_increments"] == (1, 0.1)
+
+    def test_changing_the_argument_afterwards_changes_nothing(self):
+        increments = [1, 0.1]
+        config = ScoringConfig(config=dict(exp_beta_increments=increments))
+        increments.append(5)
+        assert config.parameters["exp_beta_increments"] == (1, 0.1)
+
+
+class TestReplace:
+    def test_returns_a_modified_copy(self):
+        config = ScoringConfig()
+        other = config.replace(config=dict(profile="linear"))
+        assert other.parameters["profile"] == "linear"
+        assert config.parameters["profile"] == "cubic"
+        assert other is not config
+
+    def test_keeps_what_is_not_overridden(self):
+        config = ScoringConfig(config=dict(cubic_steepness=10), metrics={"a": {}})
+        other = config.replace(config=dict(profile="linear"))
+        assert other.parameters["cubic_steepness"] == 10
+        assert set(other.metrics) == set(config.metrics)
+
+    def test_adds_metrics(self):
+        other = ScoringConfig().replace(metrics={"mine": dict(bounds=(0, None))})
+        assert other.metrics["mine"].bounds == (0, None)
+        assert "mine" not in ScoringConfig().metrics
+
+    def test_reads_a_yaml_file(self, tmp_path):
+        file = tmp_path / "config.yaml"
+        file.write_text("config:\n  profile: linear\n", encoding="utf-8")
+        assert ScoringConfig().replace(str(file)).parameters["profile"] == "linear"
+
+    def test_invalid_override_raises_and_leaves_the_original_untouched(self):
+        config = ScoringConfig()
+        with pytest.raises(ValueError):
+            config.replace(config=dict(profile="typo"))
+        assert config == ScoringConfig()
+
+
+class TestEqualityAndRepresentation:
+    def test_equal_when_parameters_and_metrics_are_equal(self):
+        assert ScoringConfig() == ScoringConfig()
+        assert ScoringConfig(config=dict(profile="linear")) != ScoringConfig()
+        assert ScoringConfig(metrics={"a": {}}) != ScoringConfig()
+        assert ScoringConfig() != "ScoringConfig()"
+
+    def test_is_not_hashable(self):
+        with pytest.raises(TypeError):
+            hash(ScoringConfig())
+
+    def test_representation(self):
+        assert "ScoringConfig(parameters=" in repr(ScoringConfig())
+        assert "'MB'" in repr(ScoringConfig())
+
+
+class TestPickling:
+    def test_default_configuration_survives_pickling(self):
+        config = ScoringConfig()
+        assert pickle.loads(pickle.dumps(config)) == config
+
+    def test_configuration_with_string_parameters_and_metrics_survives_pickling(self):
+        config = ScoringConfig(
+            config=dict(
+                profile="exponential",
+                exp_tuning_metric="lambda s: np.var(s)",
+                exp_beta_bounds=(1, 20),
+            ),
+            metrics={"mine": dict(bounds=(0, None), transform="lambda x: -x")},
+        )
+        restored = pickle.loads(pickle.dumps(config))
+        assert restored == config
+        assert restored.metrics["mine"].standardize(2) == -2
+
+    def test_restored_configuration_scores_like_the_original(self):
+        config = ScoringConfig(config=dict(profile="linear"))
+        restored = pickle.loads(pickle.dumps(config))
+        data = pd.Series([-0.2, -1.0, -1.8])
+        metric = Metric(name="m", transform="lambda x: x")
+        pd.testing.assert_series_equal(
+            compute_leaf_scores(data, metric, config=config),
+            compute_leaf_scores(data, metric, config=restored),
+        )
+
+    def test_configuration_with_a_lambda_cannot_be_pickled(self):
+        config = ScoringConfig(config=dict(exp_metric_target=lambda m: max(m)))
+        with pytest.raises((pickle.PicklingError, AttributeError)):
+            pickle.dumps(config)
+
+    def test_scores_can_be_computed_in_another_process(self):
+        from concurrent.futures import ProcessPoolExecutor
+
+        config = ScoringConfig(config=dict(profile="linear"))
+        data = pd.Series([-0.2, -1.0, -1.8])
+        with ProcessPoolExecutor(max_workers=1) as pool:
+            scores = pool.submit(
+                compute_leaf_scores, data, Metric(name="MB"), None, True, config
+            ).result()
+        pd.testing.assert_series_equal(
+            scores, compute_leaf_scores(data, Metric(name="MB"), config=config)
+        )
+
+
+class TestDefaultConfiguration:
+    def test_configure_replaces_the_default_without_modifying_the_old_one(self):
+        before = get_default_config()
+        configure_scoring(config=dict(profile="linear"))
+        after = get_default_config()
+        assert before.parameters["profile"] == "cubic"
+        assert after.parameters["profile"] == "linear"
+        assert after is not before
+
+    def test_failed_configure_keeps_the_same_default_object(self):
+        before = get_default_config()
+        with pytest.raises(ValueError):
+            configure_scoring(config=dict(profile="typo"))
+        assert get_default_config() is before
+
+    def test_scoring_uses_the_default_at_call_time(self):
+        data = pd.Series([-0.2, -1.0, -1.8])
+        metric = Metric(name="m", transform="lambda x: x")
+        cubic = compute_leaf_scores(data, metric)
+        configure_scoring(config=dict(profile="linear"))
+        assert not compute_leaf_scores(data, metric).equals(cubic)

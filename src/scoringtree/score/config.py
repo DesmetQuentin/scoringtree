@@ -1,9 +1,8 @@
-import copy
 import math
 import numbers
-from typing import Any, Callable, Dict, Optional, Sequence, Tuple
+from types import MappingProxyType
+from typing import Any, Dict, Mapping, Optional, Tuple
 
-import numpy as np
 import yaml
 
 from .expression import compile_expression
@@ -17,9 +16,9 @@ def _default_parameters() -> Dict[str, Any]:
         "tolerance_parameter": 0,
         "cubic_steepness": 50,
         "exp_beta_bounds": (1, 30),
-        "exp_beta_increments": [1, 0.1, 0.01],
-        "exp_tuning_metric": lambda score: np.std(score),
-        "exp_metric_target": lambda metric: max(metric),
+        "exp_beta_increments": (1, 0.1, 0.01),
+        "exp_tuning_metric": "lambda score: np.std(score)",
+        "exp_metric_target": "lambda metric: max(metric)",
     }
 
 
@@ -193,18 +192,75 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                 )
 
 
+def _check_compatibility(parameters: Mapping[str, Any]) -> None:
+    """Verifies compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
+
+    Raises:
+        ValueError: If the parameters are incompatible (first increment larger than the range).
+    """
+    if parameters["exp_beta_increments"][0] > (
+        parameters["exp_beta_bounds"][1] - parameters["exp_beta_bounds"][0]
+    ):
+        raise ValueError(
+            "Incompatible 'exp_beta_increments' "
+            f"({parameters['exp_beta_increments']}) and 'exp_beta_bounds' "
+            f"({parameters['exp_beta_bounds']}): the first increment must be "
+            "smaller than the range."
+        )
+
+
+def _merge(
+    parameters: Mapping[str, Any],
+    metrics: Mapping[str, Metric],
+    yaml_file: Optional[str],
+    config: Optional[Dict[str, Any]],
+    new_metrics: Optional[Dict[str, Any]],
+) -> Tuple[Dict[str, Any], Dict[str, Metric]]:
+    """Overrides parameters and metrics, first from the file, then from the arguments.
+
+    Nothing is modified: the result is new, and every override is checked.
+    """
+    file_config: Dict[str, Any] = {}
+    file_metrics: Dict[str, Any] = {}
+    if yaml_file is not None:
+        file_config, file_metrics = _read_yaml(yaml_file)
+    overrides = {**file_config, **(config or {})}
+    _check_config_validity(file_config)
+    _check_config_validity(overrides)
+
+    merged = {**parameters, **overrides}
+    # Sequences become tuples, so that nothing can be modified in place
+    for key in ("exp_beta_bounds", "exp_beta_increments"):
+        merged[key] = tuple(merged[key])
+    _check_compatibility(merged)
+    merged_metrics = {
+        **metrics,
+        **_to_metrics(file_metrics),
+        **_to_metrics(new_metrics or {}),
+    }
+    return merged, merged_metrics
+
+
 class ScoringConfig:
     """Holds the parameters and the metrics used to compute scores.
 
-    An instance is ready to use once created. Pass it to 'compute_scores' or
-    'compute_leaf_scores' through their 'config' argument; without it, they use
-    the default configuration, which 'configure_scoring' modifies.
+    An instance is immutable and ready to use once created. Pass it to
+    'compute_scores' or 'compute_leaf_scores' through their 'config' argument;
+    without it, they use the default configuration, which 'configure_scoring'
+    replaces. Use 'replace' to get a modified copy.
+
+    It can be pickled (e.g. to score in several processes) as long as the
+    metrics and the parameters are not given as lambdas: strings (see
+    'compile_expression') are fine.
 
     Attributes:
-        config (Dict[str, Any]): Parameters of the scoring profiles. Modify them
-            with 'update', which checks them.
-        metrics (Dict[str, Metric]): Available metrics, by name.
+        parameters (Mapping[str, Any]): Read-only parameters of the scoring profiles.
+        metrics (Mapping[str, Metric]): Read-only available metrics, by name.
     """
+
+    __slots__ = ("_parameters", "_metrics")
+    _parameters: Mapping[str, Any]
+    _metrics: Mapping[str, Metric]
 
     def __init__(
         self,
@@ -221,147 +277,105 @@ class ScoringConfig:
                 'Metric' objects or dictionaries of their arguments.
 
         Raises:
+            TypeError: If a parameter, or a metric, has an invalid type.
             ValueError: If there are issues with the parameters or compatibility between them.
+            OSError: If the YAML file cannot be read.
         """
-        self.config: Dict[str, Any]
-        self.metrics: Dict[str, Metric]
-        self._cubic_scoring: Callable[[float], float]
-        self._linear_scoring: Callable[[float], float]
-        self._tuning_metric: Callable[[Sequence[float]], float]
-        self._metric_target: Callable[[Sequence[float]], float]
-        self.reset()
-        self.update(yaml_file=yaml_file, config=config, metrics=metrics)
+        parameters, merged_metrics = _merge(
+            _default_parameters(), _default_metrics(), yaml_file, config, metrics
+        )
+        self._store(parameters, merged_metrics)
 
-    def reset(self) -> None:
-        """Goes back to the default parameters and metrics."""
-        self.config = _default_parameters()
-        self.metrics = _default_metrics()
-        self._configure_scoring_profiles()
+    def _store(self, parameters: Dict[str, Any], metrics: Dict[str, Metric]) -> None:
+        object.__setattr__(self, "_parameters", MappingProxyType(parameters))
+        object.__setattr__(self, "_metrics", MappingProxyType(metrics))
 
-    def update(
+    @property
+    def parameters(self) -> Mapping[str, Any]:
+        """The parameters of the scoring profiles (read-only)."""
+        return self._parameters
+
+    @property
+    def metrics(self) -> Mapping[str, Metric]:
+        """The available metrics, by name (read-only)."""
+        return self._metrics
+
+    def replace(
         self,
         yaml_file: Optional[str] = None,
         config: Optional[Dict[str, Any]] = None,
         metrics: Optional[Dict[str, Any]] = None,
-    ) -> None:
-        """Overrides parameters and metrics, first from the file, then from the arguments.
+    ) -> "ScoringConfig":
+        """Returns a copy with some parameters and metrics overridden.
 
-        Nothing is modified if any of the overrides is invalid.
+        The overrides are applied first from the file, then from the arguments.
+        This configuration is left unchanged.
 
         Args:
             yaml_file (str, optional): Path to a YAML file containing configuration parameters.
             config (Dict[str, Any], optional): Parameters overriding the YAML settings.
             metrics (Dict[str, Any], optional): Metrics to add or replace.
 
+        Returns:
+            ScoringConfig: The new configuration.
+
         Raises:
+            TypeError: If a parameter, or a metric, has an invalid type.
             ValueError: If there are issues with the parameters or compatibility between them.
+            OSError: If the YAML file cannot be read.
         """
-        file_config: Dict[str, Any] = {}
-        file_metrics: Dict[str, Any] = {}
-        if yaml_file is not None:
-            file_config, file_metrics = _read_yaml(yaml_file)
-        new_config = {**file_config, **(config or {})}
-        _check_config_validity(file_config)
-        _check_config_validity(new_config)
+        parameters, merged_metrics = _merge(
+            self._parameters, self._metrics, yaml_file, config, metrics
+        )
+        new = object.__new__(ScoringConfig)
+        new._store(parameters, merged_metrics)
+        return new
 
-        candidate = copy.copy(self)
-        candidate.config = {**self.config, **new_config}
-        candidate.metrics = {
-            **self.metrics,
-            **_to_metrics(file_metrics),
-            **_to_metrics(metrics or {}),
-        }
-        candidate._check_compatibility()
-        candidate._configure_scoring_profiles()
-        self.__dict__.update(candidate.__dict__)
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError(
+            "A ScoringConfig is immutable: use 'replace' to get a modified copy."
+        )
 
-    def _check_compatibility(self) -> None:
-        """Verifies compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError(
+            "A ScoringConfig is immutable: use 'replace' to get a modified copy."
+        )
 
-        Raises:
-            ValueError: If the parameters are incompatible (first increment larger than the range).
-        """
-        if self.config["exp_beta_increments"][0] > (
-            self.config["exp_beta_bounds"][1] - self.config["exp_beta_bounds"][0]
-        ):
-            raise ValueError(
-                "Incompatible 'exp_beta_increments' "
-                f"({self.config['exp_beta_increments']}) and 'exp_beta_bounds' "
-                f"({self.config['exp_beta_bounds']}): the first increment must be "
-                "smaller than the range."
-            )
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, ScoringConfig)
+            and dict(self._parameters) == dict(other._parameters)
+            and dict(self._metrics) == dict(other._metrics)
+        )
 
-    def _configure_exponential_scoring(self) -> None:
-        """Configures the exponential scoring profile.
+    __hash__ = None  # type: ignore[assignment]
 
-        This method evaluates the 'exp_tuning_metric' and 'exp_metric_target'
-        expressions from the configuration and sets the corresponding
-        attributes for exponential scoring.
-        """
-        if isinstance(self.config["exp_tuning_metric"], str):
-            self._tuning_metric = compile_expression(self.config["exp_tuning_metric"])
-        else:
-            self._tuning_metric = self.config["exp_tuning_metric"]
-        if isinstance(self.config["exp_metric_target"], str):
-            self._metric_target = compile_expression(self.config["exp_metric_target"])
-        else:
-            self._metric_target = self.config["exp_metric_target"]
+    def __repr__(self) -> str:
+        return (
+            f"ScoringConfig(parameters={dict(self._parameters)!r}, "
+            f"metrics={sorted(self._metrics)!r})"
+        )
 
-    def _configure_cubic_scoring(self) -> None:
-        """Configures the cubic scoring profile.
+    def __reduce__(self) -> Tuple[Any, ...]:
+        return _restore, (dict(self._parameters), dict(self._metrics))
 
-        This method calculates the coefficients for the cubic scoring function
-        based on the configured 'cubic_steepness' and sets the
-        '_cubic_scoring' attribute to the resulting function.
-        """
-        # Actual steepness ranges between -50 and 100
-        steepness: float = 1.5 * self.config["cubic_steepness"] - 50
-        # Central x
-        xc: float = -1
 
-        # Sets up the profile
-        d: float = 0.5
-        c: float = (1 - steepness / 100) * 0.5 / (-xc)
-        b: float = 0
-        a: float = (d + xc * c) / (-xc) ** 3
-
-        def cubic_scoring(x: float) -> float:
-            return (
-                a * (x - xc) ** 3 + b * (x - xc) ** 2 + c * (x - xc) + d
-                if (x - xc) > xc
-                else 0
-            )
-
-        self._cubic_scoring = cubic_scoring
-
-    def _configure_linear_scoring(self) -> None:
-        """Configures the linear scoring profile.
-
-        This method calculates the coefficients for the linear scoring
-        function and sets the '_linear_scoring' attribute
-        to the resulting function.
-        """
-        # Central x
-        xc: float = -1
-
-        # Sets up the profile
-        b: float = 0.5
-        a: float = 0.5 / (-xc)
-
-        def linear_scoring(x: float) -> float:
-            return a * (x - xc) + b if (x - xc) > xc else 0
-
-        self._linear_scoring = linear_scoring
-
-    def _configure_scoring_profiles(self) -> None:
-        """Builds the functions of every scoring profile from the parameters."""
-        self._configure_exponential_scoring()
-        self._configure_cubic_scoring()
-        self._configure_linear_scoring()
+def _restore(parameters: Dict[str, Any], metrics: Dict[str, Metric]) -> ScoringConfig:
+    """Rebuilds a pickled configuration."""
+    return ScoringConfig(config=parameters, metrics=metrics)
 
 
 # The default configuration, used when none is given
-_config = ScoringConfig()
+_default_config = ScoringConfig()
+
+
+def get_default_config() -> ScoringConfig:
+    """Returns the default configuration, which 'configure_scoring' replaces.
+
+    Returns:
+        ScoringConfig: The configuration used when none is given.
+    """
+    return _default_config
 
 
 def configure(
@@ -372,6 +386,10 @@ def configure(
 ) -> None:
     """Modifies the default scoring configuration.
 
+    The default configuration is replaced by a new one: configurations which were
+    already obtained from 'get_default_config' are not modified. Nothing changes
+    if an error is raised.
+
     Args:
         yaml_file (str, optional): Path to a YAML file containing configuration parameters.
         config (Dict[str, Any], optional): Additional configuration parameters to override the YAML settings.
@@ -380,10 +398,16 @@ def configure(
             Defaults to False.
 
     Raises:
+        TypeError: If a parameter, or a metric, has an invalid type.
         ValueError: If there are issues with the configuration parameters or compatibility between them.
+        OSError: If the YAML file cannot be read.
     """
+    global _default_config
     if reset:
-        new = ScoringConfig(yaml_file=yaml_file, config=config, metrics=metrics)
-        _config.__dict__.update(new.__dict__)
+        _default_config = ScoringConfig(
+            yaml_file=yaml_file, config=config, metrics=metrics
+        )
     else:
-        _config.update(yaml_file=yaml_file, config=config, metrics=metrics)
+        _default_config = _default_config.replace(
+            yaml_file=yaml_file, config=config, metrics=metrics
+        )

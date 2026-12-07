@@ -6,6 +6,7 @@ from .score import (
     ScoringConfig,
     compute_leaf_scores,
     compute_scores,
+    get_default_config,
 )
 from .score import configure as configure_scoring
 from .tree import (
