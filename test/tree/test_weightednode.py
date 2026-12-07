@@ -110,7 +110,7 @@ class TestWeightedNode:
         actual = capture(node.show)
         assert actual == expected
 
-    def test_empty_data(self):
+    def test_clear_data(self):
         root = bash_to_tree("a/{b,c}")
         for i, node in enumerate(preorder_iter(root)):
             node.data_type = "ID"
@@ -118,7 +118,7 @@ class TestWeightedNode:
         for node in preorder_iter(root):
             assert node.data_type is not None
             assert node.data is not None
-        root.empty_data()
+        root.clear_data()
         for node in preorder_iter(root):
             assert node.data_type is None
             assert node.data is None
@@ -250,3 +250,8 @@ class TestWeightedNode:
         add_dict_to_tree_by_path(root, {"a/b": {"weight": 1}, "a/c": {"weight": 3}})
         assert [child.weight for child in root.children] == [1, 3]
         assert [child.rweight for child in root.children] == [0.25, 0.75]
+
+
+def test_empty_data_is_renamed_clear_data():
+    assert not hasattr(WeightedNode, "empty_data")
+    assert callable(WeightedNode.clear_data)

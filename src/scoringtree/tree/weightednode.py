@@ -205,7 +205,10 @@ class WeightedNode(Node):
                 node._update_sibling_rweights()
 
     def copy(self: T) -> T:
-        """Deep copy self."""
+        """Deep copies this node and its descendants (and the chain of its ancestors, as a deep copy does).
+
+        The relative weights are computed first so that the copy keeps them.
+        """
         self._compute_rweights()
         return copy.deepcopy(self)
 
@@ -223,8 +226,8 @@ class WeightedNode(Node):
 
         print_tree(self, **kwargs)
 
-    def empty_data(self) -> None:
-        """Clears the data and data type for all nodes in the tree."""
+    def clear_data(self) -> None:
+        """Clears the data and data type of this node and all its descendants."""
         for node in preorder_iter(self):
             node.data_type = None
             node.data = None
