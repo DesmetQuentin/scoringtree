@@ -45,11 +45,20 @@ def _read_yaml(
         The two sections, empty if absent.
 
     Raises:
-        ValidationError: If the file is not a YAML mapping, holds any other section
+        OSError: If the file cannot be read.
+        ValidationError: If the file is not valid YAML or UTF-8 text, is not a YAML
+            mapping, holds any other section
             than 'config' and 'metrics', or if a section is not a mapping.
     """
-    with open(yaml_file, "r", encoding="utf-8") as file:
-        data = yaml.safe_load(file) or {}
+    try:
+        with open(yaml_file, "r", encoding="utf-8") as file:
+            data = yaml.safe_load(file) or {}
+    except yaml.YAMLError as error:
+        raise ValidationError(f"'{yaml_file}' is not valid YAML: {error}") from error
+    except UnicodeDecodeError as error:
+        raise ValidationError(
+            f"'{yaml_file}' must be a UTF-8 text file: {error}"
+        ) from error
     if not isinstance(data, dict):
         raise ValidationError(
             f"'{yaml_file}' must hold the mappings 'config' and 'metrics', "
