@@ -1,6 +1,7 @@
 import pandas as pd
+from bigtree import find_path
 
-from scoringtree import bash_to_tree, find_path
+from scoringtree import bash_to_tree
 from scoringtree.tree import io
 
 

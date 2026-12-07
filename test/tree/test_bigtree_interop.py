@@ -3,13 +3,14 @@
 import pytest
 from bigtree import (
     clone_tree,
+    find_full_path,
     get_subtree,
     tree_to_dataframe,
     tree_to_dict,
     tree_to_nested_dict,
 )
 
-from scoringtree import WeightedNode, bash_to_tree, find_full_path
+from scoringtree import WeightedNode, bash_to_tree
 
 
 @pytest.fixture
