@@ -9,7 +9,7 @@ tolerances up to the maximum, and with the extreme cubic steepnesses.
 import numpy as np
 import pandas as pd
 import pytest
-from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from scoringtree import (
@@ -207,10 +207,6 @@ configs = st.fixed_dictionaries(
         "tolerance_parameter": st.floats(0, 0.99),
     }
 )
-PROPERTY = settings(
-    deadline=None,
-    suppress_health_check=[HealthCheck.function_scoped_fixture],
-)
 
 
 def usable(data, ensemble):
@@ -218,7 +214,6 @@ def usable(data, ensemble):
     assume(max(abs(v) for v in ensemble) > 1e-6)
 
 
-@PROPERTY
 @given(
     data=values,
     ensemble=values,
@@ -237,7 +232,6 @@ def test_random_scale_ensembles_never_give_more_than_1(data, ensemble, config, p
     assert_in_unit_interval(scores)
 
 
-@PROPERTY
 @given(
     data=values,
     ensemble=values,
@@ -257,7 +251,7 @@ def test_random_scale_ensembles_preserve_the_ranking(data, ensemble, config, pro
     assert (np.diff(scores[best_first]) <= TOL).all()
 
 
-@settings(PROPERTY, max_examples=25)
+@settings(max_examples=25)
 @given(data=values, ensemble=values, tolerance=st.floats(0, 0.99))
 def test_random_scale_ensembles_never_give_more_than_1_exponential(
     data, ensemble, tolerance
