@@ -2,6 +2,7 @@ import logging
 from typing import Any, Callable, Literal, Optional, Sequence, Tuple, TypeVar, Union
 
 import numpy as np
+import pandas as pd
 from bigtree import find_full_path, postorder_iter
 from pandas import Series
 
@@ -59,11 +60,26 @@ def _apply_delta_sigma(
         scale_ensemble, scale_delta = data, delta
     else:
         scale_delta = tolerance * abs(max(scale_ensemble))
-    sigma = 1 / abs((scale_ensemble + scale_delta).mean())
-    scaled_data = sigma * (data + delta)
-    if scale_ensemble is data:
-        return scaled_data, scaled_data
-    return scaled_data, sigma * (scale_ensemble + scale_delta)
+    with np.errstate(all="ignore"):
+        sigma = 1 / abs((scale_ensemble + scale_delta).mean())
+        scaled_data = sigma * (data + delta)
+        scaled_reference = (
+            scaled_data
+            if scale_ensemble is data
+            else sigma * (scale_ensemble + scale_delta)
+        )
+    if (
+        not np.isfinite(sigma)
+        or sigma <= 0
+        or not np.isfinite(scaled_data.to_numpy(dtype=float)).all()
+        or not np.isfinite(scaled_reference.to_numpy(dtype=float)).all()
+    ):
+        raise ValidationError(
+            "The scale factor cannot be computed: the standardized values are too "
+            "large or too small (their average overflows or underflows). Rescale "
+            "the data, e.g. express it in other units."
+        )
+    return scaled_data, scaled_reference
 
 
 def _check_usable(data: Series, label: str, metric: Metric) -> None:
@@ -76,11 +92,36 @@ def _check_usable(data: Series, label: str, metric: Metric) -> None:
         raise ValidationError(
             f"Empty {label} for metric '{metric.name}': nothing to score."
         )
+    if (
+        not pd.api.types.is_numeric_dtype(data)
+        or pd.api.types.is_bool_dtype(data)
+        or pd.api.types.is_complex_dtype(data)
+    ):
+        raise ValidationError(
+            f"The {label} for metric '{metric.name}' must hold real numbers, "
+            f"not '{data.dtype}' (booleans and complex numbers are refused too). "
+            "Convert it first, e.g. with 'astype(float)'."
+        )
     if not np.isfinite(data.to_numpy(dtype=float)).all():
         raise ValidationError(
             f"Non-finite {label} ({data.tolist()}) for metric '{metric.name}': "
             "NaN and infinite values must be removed or replaced first."
         )
+
+
+def _standardize(data: Series, metric: Metric) -> Series:
+    """Applies the transform of the metric, naming the metric if it fails.
+
+    Raises:
+        ValidationError: If the transform raises an exception.
+    """
+    try:
+        return data.apply(metric.standardize).astype(float)
+    except Exception as error:
+        raise ValidationError(
+            f"The transform of metric '{metric.name}' failed on the data "
+            f"({type(error).__name__}: {error})."
+        ) from error
 
 
 def _is_perfect(data: Series) -> bool:
@@ -310,9 +351,9 @@ def _compute_leaf_scores(
     # - X < 0
     # - X increases with performance
     # - 0 corresponds to the ideal value
-    data = data.apply(metric.standardize)
+    data = _standardize(data, metric)
     if scale_ensemble is not None:
-        scale_ensemble = scale_ensemble.apply(metric.standardize)
+        scale_ensemble = _standardize(scale_ensemble, metric)
     for standardized in (data, scale_ensemble):
         if standardized is None:
             continue

@@ -482,3 +482,53 @@ class TestAggregatedScoresStayInRange:
             child.data_type = "MB"
         result = score.compute_scores(root)
         assert result.data.tolist() == pytest.approx(result.children[0].data.tolist())
+
+
+class TestUnusableValues:
+    MB = Metric("MB")
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            [1 + 5j, 2 + 0j],
+            [True, False],
+            ["a", "b"],
+            pd.Series(pd.to_datetime(["2020-01-01"])),
+        ],
+        ids=["complex", "bool", "str", "datetime"],
+    )
+    def test_data_which_are_not_real_numbers_raise_ValidationError(self, data):
+        with pytest.raises(ValidationError, match="real numbers"):
+            score.compute_leaf_scores(data, self.MB)
+        with pytest.raises(ValidationError, match="real numbers"):
+            score.compute_leaf_scores([1.0, 2.0], self.MB, scale_ensemble=data)
+
+    def test_a_transform_which_fails_names_the_metric(self):
+        metric = Metric("inverse", transform="lambda x: -1 / x")
+        with pytest.raises(ValidationError, match="inverse.*ZeroDivisionError"):
+            score.compute_leaf_scores([1.0, 0.0], metric)
+
+    def test_a_failing_transform_names_the_leaf_in_a_tree(self):
+        config = ScoringConfig(
+            metrics={"inverse": Metric("inverse", transform=lambda x: -1 / x)}
+        )
+        root = bash_to_tree("a/{b,c}")
+        for child in root.children:
+            child.data = [1.0, 0.0]
+            child.data_type = "inverse"
+        with pytest.raises(ValidationError, match="/a/b"):
+            score.compute_scores(root, config=config)
+
+    @pytest.mark.parametrize(
+        "data",
+        [[1.5e308, -1.5e308, 1e308], [5e-324, 0.0, 5e-324], [-1e308, -1e308, -1e308]],
+    )
+    @pytest.mark.parametrize("profile", ["linear", "cubic", "exponential"])
+    def test_values_which_break_the_scale_factor_are_refused(self, data, profile):
+        config = ScoringConfig(config=dict(profile=profile))
+        with pytest.raises(ValidationError, match="scale factor"):
+            score.compute_leaf_scores(data, self.MB, config=config)
+
+    def test_large_values_whose_average_is_finite_still_work(self):
+        result = score.compute_leaf_scores([-1e300, -2e300, -3e300], self.MB)
+        assert result.between(0, 1).all()
