@@ -71,3 +71,32 @@ def test_what_the_subpackages_export_is_available_at_the_top_level():
     for package in (scoringtree.score, scoringtree.tree, scoringtree.utils):
         for name in package.__all__:
             assert getattr(scoringtree, name) is getattr(package, name), name
+
+
+def test_expression_compiler_is_internal():
+    for package in PACKAGES:
+        assert "compile_expression" not in package.__all__
+        assert "Expression" not in package.__all__
+        assert not hasattr(package, "compile_expression")
+
+
+def test_documentation_does_not_point_to_the_internal_compiler():
+    import inspect
+
+    from scoringtree import Metric, ScoringConfig
+
+    for documented in (Metric, ScoringConfig, ScoringConfig.__init__):
+        assert "compile_expression" not in (inspect.getdoc(documented) or "")
+
+
+def test_documented_expression_syntax_matches_the_allowed_one():
+    import inspect
+
+    from scoringtree import Metric
+    from scoringtree.score import expression
+
+    doc = inspect.getdoc(Metric) or ""
+    for name in sorted(expression._NUMPY_FUNCTIONS):
+        assert f"'{name}'" in doc, name
+    for name in sorted(expression._BUILTIN_FUNCTIONS):
+        assert f"'{name}'" in doc, name

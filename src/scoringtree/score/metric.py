@@ -16,15 +16,27 @@ class Metric:
     """Represents a metric for evaluating performance.
 
     A metric is immutable and checked when it is created. It can be pickled as long
-    as its transform is a string (see 'compile_expression') or a function defined
+    as its transform is a string (a restricted expression, see below) or a function defined
     at the top level of a module, not a lambda.
+
+    Transforms (and the 'exp_tuning_metric' and 'exp_metric_target' parameters of
+    the configuration) can be written as strings, which is what a YAML file needs.
+    A string is either a 'lambda' (e.g. "lambda x: -abs(x - 5)") or the name of a
+    NumPy function (e.g. "np.std"). Only a safe subset of Python is accepted, never
+    arbitrary code: the lambda's own arguments, numbers, arithmetic, comparisons,
+    boolean and conditional expressions, tuples and lists, the functions 'abs',
+    'float', 'len', 'max', 'min' and 'sum', and NumPy functions among 'abs', 'clip',
+    'exp', 'log', 'log10', 'log1p', 'max', 'maximum', 'mean', 'median', 'min',
+    'minimum', 'percentile', 'power', 'ptp', 'quantile', 'sign', 'sqrt', 'square',
+    'std', 'sum' and 'var' (written 'np.<name>'). Anything else (imports, attribute
+    access, other calls, strings...) raises a ValidationError.
 
     Attributes:
         name (str): The name of the metric. It names the 'data_type' of the leaves
             to score with it.
         bounds (Tuple[Optional[float], Optional[float]]): A pair defining the lower and upper bounds for valid metric values.
             A bound of None indicates no limit in that direction.
-        transform (Callable[[float], float]): A callable function, or a lambda written as a string (restricted, see 'compile_expression'),
+        transform (Callable[[float], float]): A callable function, or a lambda written as a string (restricted, see below),
             used to transform the metric's raw value into a standardized one. The result must be 0 or negative, increase with performance
             and be 0 for the ideal value. After creation, a string is replaced by the function it compiles to.
 

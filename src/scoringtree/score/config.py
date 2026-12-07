@@ -121,7 +121,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
             - The 'tolerance_parameter' parameter is not between 0 and 1 (exclusive for 1).
             - The 'exp_beta_bounds' parameter is not a pair of values or the lower bound is not strictly less than the upper bound.
             - The 'exp_beta_increments' parameter is an empty list, contains values which are not strictly positive, or is not in decreasing order.
-            - The 'exp_metric_target' or 'exp_tuning_metric' parameters are strings rejected by 'compile_expression'.
+            - The 'exp_metric_target' or 'exp_tuning_metric' parameters are strings which are not a valid expression (see 'Metric' for the allowed syntax).
     """
     valid_keys = _default_parameters().keys()
     for key, value in config.items():
@@ -255,7 +255,7 @@ class ScoringConfig:
 
     It can be pickled (e.g. to score in several processes) as long as the
     metrics and the parameters are not given as lambdas: strings (see
-    'compile_expression') are fine.
+    the string expressions of 'Metric') are fine.
 
     Attributes:
         parameters (Mapping[str, Any]): Read-only parameters of the scoring profiles.
