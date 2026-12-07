@@ -31,7 +31,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-polars = ["polars>=1.0"]
+polars = ["polars>=1.28"]
 
 [project.urls]
 Repository = "https://github.com/DesmetQuentin/scoringtree"
