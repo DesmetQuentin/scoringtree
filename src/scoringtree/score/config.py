@@ -231,16 +231,18 @@ def _check_compatibility(parameters: Mapping[str, Any]) -> None:
     """Verifies compatibility between 'exp_beta_increments' and 'exp_beta_bounds'.
 
     Raises:
-        ValidationError: If the parameters are incompatible (first increment larger than the range).
+        ValidationError: If the parameters are incompatible (first increment larger than
+            half the range: the grid of betas needs a point strictly inside the range
+            for the search to converge).
     """
     if parameters["exp_beta_increments"][0] > (
         parameters["exp_beta_bounds"][1] - parameters["exp_beta_bounds"][0]
-    ):
+    ) / 2 * (1 + 1e-12):
         raise ValidationError(
             "Incompatible 'exp_beta_increments' "
             f"({parameters['exp_beta_increments']}) and 'exp_beta_bounds' "
             f"({parameters['exp_beta_bounds']}): the first increment must be "
-            "smaller than the range."
+            "at most half the range."
         )
 
 
