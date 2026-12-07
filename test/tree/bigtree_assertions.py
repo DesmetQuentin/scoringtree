@@ -121,6 +121,7 @@ def assert_tree_structure_weightednode_root_attr(  # from bigtree's 'assert_tree
         ("data", None),
         ("name", a[0]),
         ("data_type", None),
+        ("weight", None),
     }  # <- modified here
     actual = set(root.describe(exclude_prefix="_"))
     assert actual == expected, (

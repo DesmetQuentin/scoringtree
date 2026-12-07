@@ -2,7 +2,7 @@ import copy
 import logging
 import math
 import numbers
-from typing import Any, Dict, Optional, TypeVar
+from typing import Any, Dict, List, Optional, Tuple, TypeVar
 
 from bigtree import Node, preorder_iter
 
@@ -111,6 +111,30 @@ class WeightedNode(Node):
         _check_weight(new_weight, self.path_name)
         self._shut_down_siblings()
         self._weight = new_weight
+
+    def describe(
+        self, exclude_attributes: Optional[List[str]] = None, exclude_prefix: str = ""
+    ) -> List[Tuple[str, Any]]:
+        """Gets node information sorted by attribute name, including the weight.
+
+        The weight is stored in a private attribute, which bigtree's exporters and
+        copy functions skip (they exclude names starting with '_'), so it is
+        reported here under its public name.
+
+        Args:
+            exclude_attributes: Names of the attributes to exclude.
+            exclude_prefix: Prefix of the attributes to exclude.
+
+        Returns:
+            A list of (name, value) tuples sorted by name.
+        """
+        exclude_attributes = exclude_attributes or []
+        attributes = dict(super().describe(exclude_attributes, exclude_prefix))
+        if "weight" not in exclude_attributes and not (
+            exclude_prefix and "weight".startswith(exclude_prefix)
+        ):
+            attributes["weight"] = self._weight
+        return sorted(attributes.items(), key=lambda item: item[0])
 
     def set_attrs(self, attrs: Dict[str, Any]) -> None:
         """Sets node attributes, as bigtree's helpers do when they build trees.
