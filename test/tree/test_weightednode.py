@@ -270,9 +270,10 @@ class TestData:
         node.data = value
         assert isinstance(node.data, pd.Series)
 
-    def test_a_Series_is_kept_with_its_index(self):
+    def test_a_Series_keeps_its_index(self):
         series = pd.Series([1.0, 2.0], index=["x", "y"])
-        assert WeightedNode("n", data=series).data is series
+        node = WeightedNode("n", data=series)
+        pd.testing.assert_series_equal(node.data, series)
 
     @pytest.mark.parametrize(
         "value", [{1.0, 2.0}, frozenset([1.0]), {"a": 1.0}, 1, 2.5, "ab"]
@@ -363,3 +364,27 @@ def test_repeated_index_labels_cannot_be_aggregated():
     with pytest.raises(ValidationError, match="repeated labels"):
         root.aggregate_children_data()
     assert root.data is None
+
+
+class TestDataIsNotSharedWithTheCaller:
+    def test_editing_the_callers_series_does_not_change_the_node(self):
+        series = pd.Series([1.0, 2.0])
+        node = WeightedNode("n", data=series)
+        series[0] = 99.0
+        assert node.data.tolist() == [1.0, 2.0]
+
+    def test_editing_the_node_does_not_change_the_callers_series(self):
+        series = pd.Series([1.0, 2.0])
+        node = WeightedNode("n")
+        node.data = series
+        node.data[0] = 99.0
+        assert series.tolist() == [1.0, 2.0]
+
+    def test_dataframe_to_data_does_not_share_the_dataframe(self):
+        from scoringtree.tree import io
+
+        root = bash_to_tree("a/x")
+        frame = pd.DataFrame({"/a/x": [1.0, 2.0]})
+        io.dataframe_to_data(root, frame)
+        frame.loc[0, "/a/x"] = 99.0
+        assert root.children[0].data.tolist() == [1.0, 2.0]

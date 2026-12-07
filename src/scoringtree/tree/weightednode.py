@@ -46,8 +46,11 @@ def _same_labels(first: Any, second: Any) -> bool:
 
 def _to_series(value: Any, path: str) -> Optional[pd.Series]:
     """Turns an ordered one-dimensional collection into a Series."""
-    if value is None or isinstance(value, pd.Series):
-        return value
+    if value is None:
+        return None
+    if isinstance(value, pd.Series):
+        # A copy: the node must not change when the caller later edits their object
+        return value.copy()
     if isinstance(value, (set, frozenset, dict, str, bytes)) or not (
         isinstance(value, (np.ndarray, list, tuple, range, pd.Index))
     ):
