@@ -66,9 +66,9 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 ## 10. Release dry run
 
-- [ ] Set the version to `2.0.0rc1` and run the complete release workflow against TestPyPI.
-- [ ] Install the result in a clean environment and smoke-test it.
-- [ ] Fix whatever the dry run reveals in the workflow.
+- [x] Set the version to `2.0.0rc1` and run the complete release workflow against TestPyPI.
+- [x] Install the result in a clean environment and smoke-test it.
+- [x] Fix whatever the dry run reveals in the workflow.
 
 ## 11. Release
 
