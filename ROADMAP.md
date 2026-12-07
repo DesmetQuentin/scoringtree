@@ -28,7 +28,7 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 ## 4. Dependencies
 
 - [x] Revisit `bigtree>=0.20.1,<0.21` (coupled to bigtree internals): widen the range, or stop depending on those internals.
-- [ ] Revisit `pandas<3` and the lower bounds (checked by the `lowest-direct` CI job).
+- [x] Revisit `pandas<3` and the lower bounds (checked by the `lowest-direct` CI job).
 - [ ] Decide the supported Python range, and whether to add 3.14 to the CI matrix and the classifiers.
 
 ## 5. Test suite
