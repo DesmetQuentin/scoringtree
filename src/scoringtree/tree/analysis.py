@@ -1,4 +1,4 @@
-from typing import Dict, Optional, Sequence, TypeVar
+from typing import Dict, Sequence, TypeVar
 
 from bigtree import find_names, get_subtree, preorder_iter
 
@@ -53,21 +53,32 @@ def contrib_by_name(tree: T, name: str) -> float:
     Returns:
         The sum of the compound weights of all nodes matching the given name.
     """
-    return sum([node.compound_rweight for node in find_names(get_subtree(tree), name)])
+    return sum(
+        [node.compound_rweight for node in find_names(get_subtree(tree), name)],
+        start=0.0,
+    )
 
 
-def contrib_by_names(tree: T, names: Sequence[str]) -> Dict[str, Optional[float]]:
+def contrib_by_names(tree: T, names: Sequence[str]) -> Dict[str, float]:
     """Calculates the contribution of nodes with specified names in a WeightedNode tree.
 
     Args:
         tree: The root of the WeightedNode tree.
-        names: A list or tuple of node names to search for.
+        names: A list or tuple of node names to search for (not a single string).
 
     Returns:
-        A dictionary mapping each name in 'names' to its total contribution (compound weight), or None if no nodes with that name were found.
+        A dictionary mapping each name in 'names' to its total contribution (compound weight), 0.0 if no node has that name.
+
+    Raises:
+        TypeError: If 'names' is a string, which would be read as a sequence of one-letter names.
     """
-    result: Dict[str, float] = {k: 0 for k in names}
+    if isinstance(names, str):
+        raise TypeError(
+            f"'names' must be a sequence of names, not a string ({names!r}). "
+            "Use 'contrib_by_name' for a single name."
+        )
+    result: Dict[str, float] = {k: 0.0 for k in names}
     for node in preorder_iter(get_subtree(tree)):
-        if node.name in names:
+        if node.name in result:
             result[node.name] += node.compound_rweight
-    return {k: None if v == 0 else v for k, v in result.items()}
+    return result
