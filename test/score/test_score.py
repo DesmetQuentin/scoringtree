@@ -527,8 +527,9 @@ class TestScaleEnsembleLookup:
 
     def test_a_leaf_missing_from_the_ensemble_is_a_ValidationError(self):
         tree = self._tree("r", [-1.0, -2.0, -3.0])
-        ensemble = bash_to_tree("r/a/x")
-        with pytest.raises(ValidationError, match="scaling ensemble data"):
+        ensemble = self._tree("r", [-1.0, -2.0, -4.0])
+        ensemble.children[0].children[1].parent = None  # no '/r/a/y'
+        with pytest.raises(ValidationError, match="scaling ensemble data for /r/a/y"):
             score.compute_scores(tree, scale_ensemble=ensemble)
 
 

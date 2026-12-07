@@ -133,6 +133,12 @@ class TestColumnsAreMatchedByWholePath:
         io.dataframe_to_data(root, frame)
         assert find_path(root, "a/ab").data is None
 
+    def test_a_column_which_is_not_a_string_is_ignored(self):
+        root = bash_to_tree("a/b")
+        io.dataframe_to_data(root, pd.DataFrame({0: [1.0], "a/b": [2.0]}))
+        assert root.data is None
+        assert find_path(root, "a/b").data.tolist() == [2.0]
+
     def test_paths_with_and_without_the_leading_separator(self):
         root = bash_to_tree("a/{b,c}")
         frame = pd.DataFrame({"/a/b": [1.0], "a/c": [2.0]})

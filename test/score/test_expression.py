@@ -24,6 +24,7 @@ EXAMPLE_YAML = Path(__file__).parents[2] / "example" / "config_metrics.yaml"
         ("lambda m: max(m)", [1.0, 3.0], 3.0),
         ("lambda s: sum(s) / len(s)", [1.0, 3.0], 2.0),
         ("np.std", [2.0, 2.0], 0.0),
+        ("lambda s: max(s, key=np.abs)", [-3.0, 1.0], -3.0),
     ],
 )
 def test_allowed_expressions(text, argument, expected):
