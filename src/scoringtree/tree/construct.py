@@ -83,7 +83,7 @@ def str_to_tree(
 ) -> T:
     r"""Wraps bigtree's 'str_to_tree' function, with different defaults.
 
-    --- From bigtree: Construct tree from tree string
+    **From bigtree:** Construct tree from tree string
 
     Examples:
         >>> from scoringtree import str_to_tree
@@ -145,7 +145,7 @@ def list_to_tree(
 ) -> T:
     """Wraps bigtree's 'list_to_tree' function, with different defaults.
 
-    --- From bigtree: Construct tree from list of path strings.
+    **From bigtree:** Construct tree from list of path strings.
 
     Path should contain 'Node' name, separated by 'sep'.
 
@@ -215,7 +215,7 @@ def list_to_tree_by_relation(
     The 'allow_duplicates' optional argument (present in bigtree) is disabled
     for compatibility with scoringtree.score.
 
-    --- From bigtree: Construct tree from list of tuple containing parent-child names.
+    **From bigtree:** Construct tree from list of tuple containing parent-child names.
 
     Root node is inferred when parent is empty, or when name appears as parent but not as child.
 
@@ -281,7 +281,7 @@ def dict_to_tree(
 ) -> T:
     """Wraps bigtree's 'dict_to_tree' function, with different defaults.
 
-    --- From bigtree: Construct tree from nested dictionary using path,
+    **From bigtree:** Construct tree from nested dictionary using path,
     'key': path, 'value': dict of attribute name and attribute value.
 
     Path should contain 'Node' name, separated by 'sep'.
@@ -369,7 +369,7 @@ def nested_dict_to_tree(
 ) -> T:
     """Wraps bigtree's 'nested_dict_to_tree' function, with different defaults.
 
-    --- From bigtree: Construct tree from nested recursive dictionary.
+    **From bigtree:** Construct tree from nested recursive dictionary.
 
     - 'key': 'name_key', 'child_key', or any attributes key.
     - 'value' of 'name_key' (str): node name.
@@ -455,7 +455,7 @@ def dataframe_to_tree(
 ) -> T:
     """Wraps bigtree's 'dataframe_to_tree' function, with different defaults.
 
-    --- From bigtree: Construct tree from pandas DataFrame using path, return root of tree.
+    **From bigtree:** Construct tree from pandas DataFrame using path, return root of tree.
 
     'path_col' and 'attribute_cols' specify columns for node path and attributes to construct tree.
     If columns are not specified, 'path_col' takes first column and all other columns are 'attribute_cols'.
@@ -558,7 +558,7 @@ def dataframe_to_tree_by_relation(
     The 'allow_duplicates' optional argument (present in bigtree) is disabled
     for compatibility with scoringtree.score.
 
-    --- From bigtree: Construct tree from pandas DataFrame using parent and child names, return root of tree.
+    **From bigtree:** Construct tree from pandas DataFrame using parent and child names, return root of tree.
 
     Root node is inferred when parent name is empty, or when name appears in parent column but not in child column.
 
@@ -658,7 +658,7 @@ def polars_to_tree(
 ) -> T:
     """Wraps bigtree's 'polars_to_tree' function, with different defaults.
 
-    --- From bigtree: Construct tree from polars DataFrame using path, return root of tree.
+    **From bigtree:** Construct tree from polars DataFrame using path, return root of tree.
 
     'path_col' and 'attribute_cols' specify columns for node path and attributes to construct tree.
     If columns are not specified, 'path_col' takes first column and all other columns are 'attribute_cols'.
@@ -762,7 +762,7 @@ def polars_to_tree_by_relation(
     The 'allow_duplicates' optional argument (present in bigtree) is disabled
     for compatibility with scoringtree.score.
 
-    --- From bigtree: Construct tree from polars DataFrame using parent and child names, return root of tree.
+    **From bigtree:** Construct tree from polars DataFrame using parent and child names, return root of tree.
 
     Root node is inferred when parent name is empty, or when name appears in parent column but not in child column.
 
@@ -857,7 +857,7 @@ def newick_to_tree(
 ) -> T:
     """Wraps bigtree's 'newick_to_tree' function, with different defaults.
 
-    --- From bigtree: Construct tree from Newick notation, return root of tree.
+    **From bigtree:** Construct tree from Newick notation, return root of tree.
 
     In the Newick Notation (or New Hampshire Notation)
 

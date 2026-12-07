@@ -33,7 +33,7 @@ def print_tree(
 ) -> None:
     """Adapted from bigtree's 'print_tree' function.
 
-    --- From bigtree: Prints tree to console, starting from 'tree'.
+    **From bigtree:** Prints tree to console, starting from 'tree'.
 
     - Able to select which node to print from, resulting in a subtree, using 'node_name_or_path'
     - Able to customize for maximum depth to print, using 'max_depth'
