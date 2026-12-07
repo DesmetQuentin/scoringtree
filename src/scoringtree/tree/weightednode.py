@@ -92,6 +92,12 @@ class WeightedNode(Node):
                 are refused.
             data_type: The type of the associated data.
             **kwargs: Additional keyword arguments to pass to the parent Node class.
+
+        Raises:
+            TypeError: If the weight is not a real number, or the data is not an
+                ordered one-dimensional collection.
+            ValidationError: If the weight is not finite and strictly positive, or
+                the data is multi-dimensional.
         """
         # Everything is validated and set before the node is attached to a parent or
         # given children (by 'super().__init__'): a refused node must not leave a

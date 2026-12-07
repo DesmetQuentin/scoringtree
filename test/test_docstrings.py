@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+import scoringtree
 from scoringtree.tree import construct, export
 
 MODULES = [construct, export]
@@ -48,3 +49,18 @@ def test_every_parameter_of_the_signature_is_documented(function):
         if name not in ("kwargs", "args") and not re.search(rf"\b{name}\b", doc)
     ]
     assert not undocumented
+
+
+def test_documented_exceptions_include_the_ones_really_raised_by_leaf_scores():
+    from scoringtree import Metric, compute_leaf_scores
+
+    doc = inspect.getdoc(compute_leaf_scores) or ""
+    for error, data in ((TypeError, {1.0, 2.0}),):
+        assert error.__name__ in doc
+        with pytest.raises(error):
+            compute_leaf_scores(data, Metric("MB"))
+    assert "ValidationError" in doc
+    assert "ValidationError" in (
+        inspect.getdoc(scoringtree.WeightedNode.__init__) or ""
+    )
+    assert "tolerance_parameter" in doc
