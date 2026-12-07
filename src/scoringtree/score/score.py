@@ -329,9 +329,11 @@ def compute_leaf_scores(
     ensemble = (
         None if scale_ensemble is None else _to_series(scale_ensemble, "scale_ensemble")
     )
-    return _compute_leaf_scores(
+    scores = _compute_leaf_scores(
         series, metric, scale_ensemble=ensemble, on_perfect=on_perfect, config=config
     )
+    # The scores are not the input: whatever its name, they are unnamed
+    return scores.rename(None)
 
 
 def _compute_leaf_scores(
@@ -362,7 +364,7 @@ def _compute_leaf_scores(
         raise ValidationError(
             f"Invalid scale_ensemble ({scale_ensemble}) for metric '{metric.name}'"
         )
-    raw_data = data
+    raw_inputs = {"data": data, "scale_ensemble": scale_ensemble}
 
     # 2. Standardization: x -> X
     # - Function based on the metric
@@ -372,18 +374,21 @@ def _compute_leaf_scores(
     data = _standardize(data, metric)
     if scale_ensemble is not None:
         scale_ensemble = _standardize(scale_ensemble, metric)
-    for standardized in (data, scale_ensemble):
+    for label, standardized in (("data", data), ("scale_ensemble", scale_ensemble)):
         if standardized is None:
             continue
+        raw = raw_inputs[label]
+        assert raw is not None
         if not np.isfinite(standardized.to_numpy(dtype=float)).all():
             raise ValidationError(
                 f"The transform of metric '{metric.name}' returned non-finite values "
-                f"for {raw_data.tolist()}."
+                f"for the {label} {raw.tolist()}."
             )
         if (standardized > 0).any():
             raise ValidationError(
-                f"The transform of metric '{metric.name}' returned positive values, "
-                "but standardized values must be 0 (ideal) or negative."
+                f"The transform of metric '{metric.name}' returned positive values "
+                f"for the {label} {raw.tolist()}, but standardized values must be 0 "
+                "(ideal) or negative."
             )
 
     # A perfect ensemble has no scale: its average cannot be centered around -1

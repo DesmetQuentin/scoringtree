@@ -638,3 +638,28 @@ class TestUnusualNames:
             leaf.data_type = "MB"
         result = score.compute_scores(root)
         assert len(list(result.leaves)) == 2
+
+
+class TestSmallResultDetails:
+    @pytest.mark.parametrize("profile", ["linear", "cubic", "exponential"])
+    def test_the_scores_are_unnamed_whatever_the_profile(self, profile):
+        config = ScoringConfig(config=dict(profile=profile))
+        data = pd.Series([-1.0, -2.0, -3.0, -4.0], name="foo")
+        assert score.compute_leaf_scores(data, Metric("MB"), config=config).name is None
+
+    def test_the_perfect_path_is_unnamed_too(self):
+        data = pd.Series([0.0, 0.0], name="foo")
+        result = score.compute_leaf_scores(data, Metric("MB"), on_perfect="one")
+        assert result.name is None
+
+    def test_the_error_names_the_scale_ensemble_when_it_is_at_fault(self):
+        metric = Metric("L", bounds=(0, None), transform="lambda x: -abs(np.log(x))")
+        with np.errstate(divide="ignore"):
+            with pytest.raises(ValidationError, match=r"scale_ensemble \[0.0, 2.0\]"):
+                score.compute_leaf_scores([1.5, 2.0], metric, scale_ensemble=[0.0, 2.0])
+
+    def test_the_error_names_the_data_when_it_is_at_fault(self):
+        metric = Metric("L", bounds=(0, None), transform="lambda x: -abs(np.log(x))")
+        with np.errstate(divide="ignore"):
+            with pytest.raises(ValidationError, match=r"data \[0.0, 2.0\]"):
+                score.compute_leaf_scores([0.0, 2.0], metric, scale_ensemble=[1.5, 2.0])
