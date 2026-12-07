@@ -418,27 +418,40 @@ def _compute_leaf_scores(
 def _find_in_ensemble(
     ensemble: WeightedNode, source: WeightedNode, leaf: WeightedNode
 ) -> Optional[WeightedNode]:
-    """Finds the leaf of the scaled tree in the scaling ensemble.
+    """Finds the leaf of the scored tree in the scaling ensemble.
 
-    The leaf is looked up by its path relative to the scored tree, followed from the
-    root of the ensemble (the names of the two roots may differ). When that fails,
-    the ensemble is searched by the full path of the leaf, so that the ensemble of a
-    whole tree can serve one of its subtrees.
+    The ensemble is read as a counterpart of the scored tree, by the first rule
+    which applies:
+
+    1. It sits at the scored tree's own position, or above it (its path names are the
+       start of the scored tree's): the leaf is followed down from it by names
+       (e.g. the ensemble of a whole tree serves one of its subtrees).
+    2. It is a root with the same name as the scored tree: it is a standalone
+       counterpart of it.
+    3. The scored tree is a root: the ensemble is its counterpart, whatever the
+       names of the two roots.
+
+    Otherwise, there is no counterpart. Leaves are matched by exact names, only below
+    the ensemble, and the node found must be a leaf.
     """
-    names = [node.name for node in leaf.node_path]
-    relative = names[len(list(source.node_path)) :]
+    leaf_names = [node.name for node in leaf.node_path]
+    source_names = [node.name for node in source.node_path]
+    ensemble_names = [node.name for node in ensemble.node_path]
+    if source_names[: len(ensemble_names)] == ensemble_names:
+        remaining = leaf_names[len(ensemble_names) :]
+    elif ensemble.is_root and ensemble.name == source.name:
+        remaining = leaf_names[len(source_names) :]
+    elif source.is_root:
+        remaining = leaf_names[1:]
+    else:
+        return None
     found = ensemble
-    for name in relative:
+    for name in remaining:
         children = {child.name: child for child in found.children}
         if name not in children:
-            break
+            return None
         found = children[name]
-    else:
-        return found
-    try:
-        return find_full_path(ensemble, leaf.path_name)
-    except ValueError:
-        return None
+    return found if found.is_leaf else None
 
 
 def _check_same_length(tree: WeightedNode, label: str) -> None:
@@ -468,9 +481,11 @@ def compute_scores(
     Args:
         tree (T): The root node of the tree.
         scale_ensemble (T, optional): A tree holding the data of a scaling
-            ensemble on leaves at the same paths, relative to its own root (the
-            root names may differ; the ensemble of a whole tree may also serve one
-            of its subtrees). When given, each leaf is
+            ensemble on leaves at the same paths. It is matched to the scored tree
+            by position: the ensemble of a whole tree (or of an ancestor) serves
+            one of its subtrees; a root with the name of the scored tree serves it
+            as a standalone counterpart; the root of a whole tree may have any
+            name. Leaves are matched by exact names. When given, each leaf is
             scored on the scale of that ensemble's data (see
             `compute_leaf_scores`). Note that with a nonzero
             'tolerance_parameter', the score of a leaf still depends on the best

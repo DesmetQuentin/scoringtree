@@ -570,3 +570,53 @@ class TestScaleEnsembleLookup:
         ensemble = bash_to_tree("r/a/x")
         with pytest.raises(ValidationError, match="scaling ensemble data"):
             score.compute_scores(tree, scale_ensemble=ensemble)
+
+
+class TestScaleEnsembleIsMatchedByPosition:
+    CONFIG = ScoringConfig(config=dict(profile="linear"))
+
+    def _setup(self):
+        tree = bash_to_tree("a/{b/{x,y},x}")
+        for leaf in tree.leaves:
+            leaf.data = [-1.0, -2.0]
+            leaf.data_type = "MB"
+        ensemble = tree.copy()
+        values = {
+            "/a/b/x": [-10.0, -20.0],
+            "/a/b/y": [-10.0, -20.0],
+            "/a/x": [-1000.0, -2000.0],
+        }
+        for leaf in ensemble.leaves:
+            leaf.data = values[leaf.path_name]
+        return tree, ensemble
+
+    def test_a_homonymous_leaf_elsewhere_is_never_used(self):
+        tree, ensemble = self._setup()
+        result = score.compute_scores(
+            tree.children[0], scale_ensemble=ensemble, config=self.CONFIG
+        )
+        x, y = result.children
+        assert x.data.tolist() == pytest.approx(y.data.tolist())
+
+    def test_a_leaf_can_be_scored_on_the_ensemble_of_the_whole_tree(self):
+        tree, ensemble = self._setup()
+        leaf = tree.children[1]
+        result = score.compute_scores(leaf, scale_ensemble=ensemble, config=self.CONFIG)
+        assert result.data is not None
+
+    def test_a_subtree_ensemble_does_not_reach_outside_itself(self):
+        from bigtree import find_full_path
+
+        tree, ensemble = self._setup()
+        other = find_full_path(ensemble, "a/x")
+        with pytest.raises(ValidationError, match="scaling ensemble data"):
+            score.compute_scores(tree.children[0], scale_ensemble=other)
+
+    def test_the_node_found_must_be_a_leaf(self):
+        tree = bash_to_tree("a/b")
+        tree.children[0].data = [-1.0, -2.0]
+        tree.children[0].data_type = "MB"
+        ensemble = bash_to_tree("a/b/c")
+        ensemble.children[0].data = [-1.0, -2.0]
+        with pytest.raises(ValidationError, match="scaling ensemble data"):
+            score.compute_scores(tree, scale_ensemble=ensemble)
