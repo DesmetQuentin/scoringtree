@@ -532,3 +532,41 @@ class TestUnusableValues:
     def test_large_values_whose_average_is_finite_still_work(self):
         result = score.compute_leaf_scores([-1e300, -2e300, -3e300], self.MB)
         assert result.between(0, 1).all()
+
+
+class TestScaleEnsembleLookup:
+    def _tree(self, root_name, values):
+        root = bash_to_tree(f"{root_name}/{{a/{{x,y}},b}}")
+        for leaf in root.leaves:
+            leaf.data = values
+            leaf.data_type = "MB"
+        return root
+
+    def test_a_standalone_ensemble_rooted_at_the_subtree(self):
+        tree = self._tree("r", [-1.0, -2.0, -3.0])
+        ensemble = self._tree("r", [-1.0, -2.0, -4.0])
+        sub = ensemble.children[0]
+        sub.parent = None  # the ensemble of the subtree alone
+        expected = score.compute_scores(tree.children[0], scale_ensemble=sub)
+        assert expected.name == "a"
+
+    def test_an_ensemble_with_another_root_name(self):
+        tree = self._tree("r", [-1.0, -2.0, -3.0])
+        ensemble = self._tree("other", [-1.0, -2.0, -4.0])
+        renamed = score.compute_scores(tree, scale_ensemble=ensemble)
+        same = score.compute_scores(
+            tree, scale_ensemble=self._tree("r", [-1.0, -2.0, -4.0])
+        )
+        pd.testing.assert_series_equal(renamed.data, same.data)
+
+    def test_the_ensemble_of_a_whole_tree_serves_one_of_its_subtrees(self):
+        tree = self._tree("r", [-1.0, -2.0, -3.0])
+        ensemble = self._tree("r", [-1.0, -2.0, -4.0])
+        result = score.compute_scores(tree.children[0], scale_ensemble=ensemble)
+        assert result.parent is None
+
+    def test_a_leaf_missing_from_the_ensemble_is_a_ValidationError(self):
+        tree = self._tree("r", [-1.0, -2.0, -3.0])
+        ensemble = bash_to_tree("r/a/x")
+        with pytest.raises(ValidationError, match="scaling ensemble data"):
+            score.compute_scores(tree, scale_ensemble=ensemble)
