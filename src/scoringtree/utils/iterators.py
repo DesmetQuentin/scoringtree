@@ -1,4 +1,4 @@
-from typing import Iterable, TypeVar
+from typing import Iterator, TypeVar
 
 from bigtree import BaseNode, preorder_iter
 
@@ -7,7 +7,7 @@ __all__ = ["alongdepth_iter"]
 T = TypeVar("T", bound=BaseNode)
 
 
-def alongdepth_iter(node: T, depth: int = 2) -> Iterable[T]:
+def alongdepth_iter(node: T, *, depth: int = 2) -> Iterator[T]:
     """Iterates over nodes at a specific depth in a tree using pre-order traversal.
 
     This function efficiently traverses a tree in pre-order and yields only

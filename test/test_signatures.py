@@ -18,6 +18,7 @@ from scoringtree import (
 )
 from scoringtree.score import config, score
 from scoringtree.tree import analysis, construct, export, io, modify, search
+from scoringtree.utils import iterators
 
 
 def public_functions(module):
@@ -30,7 +31,17 @@ def public_functions(module):
 
 FUNCTIONS = [
     function
-    for module in (score, config, construct, export, io, analysis, modify, search)
+    for module in (
+        score,
+        config,
+        construct,
+        export,
+        io,
+        analysis,
+        modify,
+        search,
+        iterators,
+    )
     for function in public_functions(module)
 ] + [
     WeightedNode.__init__,
