@@ -1,7 +1,7 @@
 import math
 import numbers
 from dataclasses import dataclass
-from typing import Callable, Optional, Tuple, Union, cast
+from typing import Callable, Optional, Tuple, Union
 
 from ..errors import ValidationError
 from ._expression import compile_expression
@@ -11,7 +11,7 @@ __all__ = ["Metric"]
 Bounds = Tuple[Optional[float], Optional[float]]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class Metric:
     """Represents a metric for evaluating performance.
 
@@ -46,39 +46,49 @@ class Metric:
     """
 
     name: str
-    bounds: Bounds = (None, None)
-    transform: Union[str, Callable[[float], float]] = "lambda x: -abs(x)"
+    bounds: Bounds
+    transform: Callable[[float], float]
 
-    def __post_init__(self) -> None:
-        if not isinstance(self.name, str):
-            raise TypeError(
-                f"The name of a metric must be a string, not {self.name!r}."
-            )
-        if not self.name:
+    def __init__(
+        self,
+        name: str,
+        bounds: Bounds = (None, None),
+        transform: Union[str, Callable[[float], float]] = "lambda x: -abs(x)",
+    ) -> None:
+        """Creates the metric, checking everything.
+
+        The transform may be given as a string, but the attribute 'transform' is
+        always the callable it compiles to.
+        """
+        if not isinstance(name, str):
+            raise TypeError(f"The name of a metric must be a string, not {name!r}.")
+        if not name:
             raise ValidationError("The name of a metric cannot be empty.")
+        self._set("name", name)
+        self._set("bounds", self._checked_bounds(bounds))
 
-        self._set("bounds", self._checked_bounds())
-
-        if isinstance(self.transform, str):
+        if isinstance(transform, str):
             try:
-                self._set("transform", compile_expression(self.transform))
+                compiled: Callable[[float], float] = compile_expression(transform)
             except ValueError as e:
                 raise ValidationError(
-                    f"Provided 'transform' ({self.transform}) for metric '{self.name}' "
+                    f"Provided 'transform' ({transform}) for metric '{name}' "
                     f"is rejected: {e}."
                 ) from e
-        elif not callable(self.transform):
+            self._set("transform", compiled)
+        elif callable(transform):
+            self._set("transform", transform)
+        else:
             raise TypeError(
-                f"Invalid type for provided 'transform' ({self.transform}) for metric '{self.name}' (must be a lambda string or a callable function)."
+                f"Invalid type for provided 'transform' ({transform}) for metric '{name}' (must be a lambda string or a callable function)."
             )
 
     def _set(self, field: str, value: object) -> None:
         """Assigns a field of the frozen instance, while it is being built."""
         object.__setattr__(self, field, value)
 
-    def _checked_bounds(self) -> Bounds:
+    def _checked_bounds(self, bounds: object) -> Bounds:
         """Returns the bounds as a tuple, after checking them."""
-        bounds = self.bounds
         if not isinstance(bounds, (tuple, list)) or len(bounds) != 2:
             raise ValidationError(
                 f"Provided 'bounds' ({bounds}) for metric '{self.name}' is not a pair."
@@ -115,7 +125,7 @@ class Metric:
         Returns:
             float: The value returned by the transform of the metric.
         """
-        return cast(Callable[[float], float], self.transform)(value)
+        return self.transform(value)
 
     def valid_data(self, data: float) -> bool:
         """Checks if a data point is valid for this metric based on its bounds.

@@ -83,3 +83,19 @@ def test_children_and_parent_are_typed(tmp_path):
     for parent in (revealed[1], revealed[2]):
         assert "WeightedNode" in parent and "None" in parent
     assert not any("Any" in line for line in revealed)
+
+
+def test_metric_transform_is_a_callable_whatever_it_was_given_as(tmp_path):
+    source = tmp_path / "metric.py"
+    source.write_text(
+        "from scoringtree import Metric\n"
+        'reveal_type(Metric("X", transform="lambda x: -abs(x)").transform)\n'
+        'reveal_type(Metric("X", transform=lambda x: -abs(x)).transform)\n'
+    )
+    stdout, _, _ = mypy_api.run(
+        [str(source), "--cache-dir", str(tmp_path / "cache"), "--no-error-summary"]
+    )
+    assert "error" not in stdout, stdout
+    revealed = [line for line in stdout.splitlines() if "Revealed type" in line]
+    assert len(revealed) == 2
+    assert all("str" not in line and "float" in line for line in revealed)

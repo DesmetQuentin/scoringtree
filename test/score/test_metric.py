@@ -178,3 +178,43 @@ class TestBoundsWithoutAnyValidValue:
     )
     def test_infinite_bounds_which_leave_room_are_fine(self, bounds):
         assert metric.Metric("B", bounds=bounds).valid_data(0.0)
+
+
+class TestTransformIsAlwaysCallable:
+    def test_a_string_becomes_a_callable(self):
+        m = metric.Metric("Y", transform="lambda x: -abs(x)")
+        assert callable(m.transform)
+        assert m.transform(3.0) == -3.0
+        assert m.standardize(-2.0) == -2.0
+
+    def test_a_callable_is_kept(self):
+        def transform(x):
+            return -abs(x)
+
+        assert metric.Metric("Y", transform=transform).transform is transform
+
+    def test_spacing_does_not_make_two_metrics_different(self):
+        first = metric.Metric("Y", transform="lambda x: -abs(x)")
+        second = metric.Metric("Y", transform="lambda x:-abs( x )")
+        assert first == second
+        assert hash(first) == hash(second)
+
+    def test_different_expressions_stay_different(self):
+        assert metric.Metric("Y", transform="lambda x: -abs(x)") != metric.Metric(
+            "Y", transform="lambda x: -x**2"
+        )
+
+    def test_positional_arguments_and_defaults_still_work(self):
+        m = metric.Metric("Y", (0, 1))
+        assert m.bounds == (0, 1)
+        assert m.transform(2.0) == -2.0
+        assert metric.Metric("Y", [0, 1]).bounds == (0, 1)
+
+    def test_replace_keeps_working(self):
+        replaced = dataclasses.replace(metric.Metric("Y"), bounds=(0, 1))
+        assert replaced.bounds == (0, 1)
+        assert callable(replaced.transform)
+
+    def test_pickling_keeps_equality(self):
+        original = metric.Metric("Y", (0, 1), "lambda x: -abs(x)")
+        assert pickle.loads(pickle.dumps(original)) == original
