@@ -1,4 +1,6 @@
 import copy
+import math
+import numbers
 from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
@@ -65,6 +67,32 @@ def _to_metrics(metrics: Dict[str, Any]) -> Dict[str, Metric]:
     return result
 
 
+def _check_real(key: str, value: Any) -> None:
+    """Checks that a parameter is a finite real number.
+
+    Raises:
+        TypeError: If the value is not a real number.
+        ValueError: If the value is NaN or infinite.
+    """
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise TypeError(f"Provided '{key}' ({value!r}) must be a real number.")
+    if not math.isfinite(value):
+        raise ValueError(f"Provided '{key}' ({value}) must be finite.")
+
+
+def _check_real_sequence(key: str, value: Any) -> None:
+    """Checks that a parameter is a list or tuple of finite real numbers.
+
+    Raises:
+        TypeError: If the value is not a list or a tuple, or holds other values than real numbers.
+        ValueError: If a number is NaN or infinite.
+    """
+    if not isinstance(value, (list, tuple)):
+        raise TypeError(f"Provided '{key}' ({value!r}) must be a list or a tuple.")
+    for item in value:
+        _check_real(key, item)
+
+
 def _check_config_validity(config: Dict[str, Any]) -> None:
     """Validates the configuration parameters for scoring.
 
@@ -76,7 +104,10 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
         config (Dict[str, Any]): A dictionary containing the configuration parameters.
 
     Raises:
+        TypeError: If a numeric parameter is not a real number (or a list of
+            them), or if a metric expression is neither a string nor callable.
         ValueError: If any of the following conditions are met:
+            - A numeric parameter is NaN or infinite.
             - A key is unknown.
             - The 'profile' parameter is not one of "exponential", "cubic", or "linear".
             - The 'cubic_steepness' parameter is not between 0 and 100 (inclusive).
@@ -93,24 +124,31 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
             )
 
         elif key == "profile":
-            if value not in {"exponential", "cubic", "linear"}:
+            if not isinstance(value, str) or value not in {
+                "exponential",
+                "cubic",
+                "linear",
+            }:
                 raise ValueError(
                     f"Provided '{key}' ({value}) not in {tuple(['exponential', 'cubic', 'linear'])}."
                 )
 
         elif key == "cubic_steepness":
+            _check_real(key, value)
             if value < 0 or value > 100:
                 raise ValueError(
                     f"Provided '{key}' ({value}) out of range (must range between 0 and 100)."
                 )
 
         elif key == "tolerance_parameter":
+            _check_real(key, value)
             if value < 0 or value >= 1:
                 raise ValueError(
                     f"Provided '{key}' ({value}) out of range (must range between 0 and 1, excluding 1)."
                 )
 
         elif key == "exp_beta_bounds":
+            _check_real_sequence(key, value)
             if len(value) != 2:
                 raise ValueError(f"Provided '{key}' ({value}) is not a pair.")
             if value[1] <= value[0]:
@@ -123,6 +161,7 @@ def _check_config_validity(config: Dict[str, Any]) -> None:
                 )
 
         elif key == "exp_beta_increments":
+            _check_real_sequence(key, value)
             if len(value) == 0:
                 raise ValueError(f"Provided '{key}' ({value}) is empty.")
             if len(value) > 1 and not all(
