@@ -41,9 +41,9 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 ## 6. Packaging and PyPI
 
-- [ ] Check that `scoringtree` is available on PyPI and TestPyPI.
-- [ ] Review the metadata: description, keywords, project URLs (add Documentation and Changelog), classifiers (`Development Status` to `5 - Production/Stable`).
-- [ ] Review the sdist contents (`example/`, tests) and `py.typed`.
+- [x] Check that `scoringtree` is available on PyPI and TestPyPI.
+- [x] Review the metadata: description, keywords, project URLs (add Documentation and Changelog), classifiers (`Development Status` to `5 - Production/Stable`).
+- [x] Review the sdist contents (`example/`, tests) and `py.typed`.
 - [ ] Configure Trusted Publishing for the `pypi` and `testpypi` environments.
 
 ## 7. README
