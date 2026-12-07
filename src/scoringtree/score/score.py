@@ -363,7 +363,7 @@ def compute_scores(
 
     source = tree
     root = source.copy()
-    root.empty_data()
+    root.clear_data()
 
     for node in postorder_iter(root):
         if node.is_leaf:
