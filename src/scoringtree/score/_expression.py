@@ -103,24 +103,27 @@ class Expression:
     """A function compiled from a string, which remembers its source.
 
     It is called like the function it wraps. Keeping the text makes it
-    comparable, readable in a representation, and picklable (unpickling compiles
+    comparable (on its parsed form: spacing does not matter), readable in a
+    representation, and picklable (unpickling compiles
     the text again, with the same checks).
     """
 
-    __slots__ = ("text", "_function")
+    __slots__ = ("text", "_function", "_key")
 
     def __init__(self, text: str, function: Callable[..., Any]) -> None:
         self.text = text
         self._function = function
+        # Two spellings of the same expression (spaces, parentheses) are equal
+        self._key = ast.dump(ast.parse(text.strip(), mode="eval"))
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         return self._function(*args, **kwargs)
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, Expression) and self.text == other.text
+        return isinstance(other, Expression) and self._key == other._key
 
     def __hash__(self) -> int:
-        return hash(self.text)
+        return hash(self._key)
 
     def __repr__(self) -> str:
         return f"Expression({self.text!r})"
