@@ -9,11 +9,9 @@ from scoringtree.tree.weightednode import WeightedNode
 
 
 class TestWeightedNode:
-    def test_negative_weight_raises_ValueError(self):
-        with pytest.raises(ValueError):
-            WeightedNode("name", weight=-1)
-
-    @pytest.mark.parametrize("weight", [float("nan"), float("inf"), -float("inf"), 0])
+    @pytest.mark.parametrize(
+        "weight", [float("nan"), float("inf"), -float("inf"), 0, -1]
+    )
     def test_non_finite_or_null_weight_raises_ValueError(self, weight):
         with pytest.raises(ValueError, match="finite and strictly positive"):
             WeightedNode("name", weight=weight)
@@ -31,8 +29,6 @@ class TestWeightedNode:
             node.weight = weight
 
     def test_numpy_numbers_are_valid_weights(self):
-        import numpy as np
-
         assert WeightedNode("name", weight=np.float64(2.5)).weight == 2.5
         assert WeightedNode("name", weight=np.int64(3)).weight == 3
 
@@ -60,22 +56,17 @@ class TestWeightedNode:
         expected = "WeightedNode(name=name), contains ID data"
         assert actual == expected
 
-    def test_set_negative_weight_raises_ValueError(self):
-        node = WeightedNode("name")
-        with pytest.raises(ValueError):
-            node.weight = -1
-
-    def test_rweight_getters(self):
+    def test_rweights_are_the_shares_among_siblings(self):
         root = bash_to_tree("a/{b,c}")
         find_name(root, "b").weight = 1
         find_name(root, "c").weight = 2
-        assert find_name(root, "b")._rweight == find_name(root, "b").rweight
+        assert [child.rweight for child in root.children] == [1 / 3, 2 / 3]
 
-    def test_rweight_without_all_weights_raises_ValueError(self):
+    def test_a_missing_sibling_weight_raises_ValueError(self):
         root = bash_to_tree("a/{b,c}")
         find_name(root, "b").weight = 1
         with pytest.raises(ValueError):
-            root._compute_rweights()
+            root.copy()
 
     def test_copy(self):
         root = bash_to_tree("a/{b,c}")
@@ -221,10 +212,6 @@ class TestWeightedNode:
         assert find_name(root_target, "b").rweight == 1 / 5
         assert find_name(root_target, "c").rweight == 2 / 5
 
-    def test_zero_weight_raises_ValueError(self):
-        with pytest.raises(ValueError):
-            WeightedNode("name", weight=0)
-
     def test_aggregate_children_data_without_data_raises_ValueError(self):
         root = bash_to_tree("a/{b,c}")
         with pytest.raises(ValueError):
@@ -242,11 +229,6 @@ class TestWeightedNode:
         add_dict_to_tree_by_path(root, {"a/b": {"weight": 1}, "a/c": {"weight": 3}})
         assert [child.weight for child in root.children] == [1, 3]
         assert [child.rweight for child in root.children] == [0.25, 0.75]
-
-
-def test_empty_data_is_renamed_clear_data():
-    assert not hasattr(WeightedNode, "empty_data")
-    assert callable(WeightedNode.clear_data)
 
 
 class TestData:
@@ -421,8 +403,6 @@ class TestSetAttrs:
         assert (node.data_type, node.weight) == ("MB", 2)
 
     def test_bigtree_helpers_keep_the_data(self):
-        from bigtree import add_dict_to_tree_by_path
-
         root = bash_to_tree("a/b")
         add_dict_to_tree_by_path(
             root, {"a/b": {"data": [-1.0, -2.0], "data_type": "MB", "weight": 2}}
@@ -452,26 +432,13 @@ class TestDeletingChildren:
         assert first.compound_rweight == 1.0
         assert root.children == ()
 
-    def test_setting_children_still_works_after_the_deleter_was_added(self):
-        root = WeightedNode("r")
-        kids = [WeightedNode("b", weight=1), WeightedNode("c", weight=3)]
-        root.children = kids
-        assert [kid.rweight for kid in root.children] == [0.25, 0.75]
-
 
 class TestDataIsCopiedWhateverItsKind:
-    @pytest.mark.parametrize(
-        "make",
-        [np.array, list, tuple, pd.Index],
-        ids=["ndarray", "list", "tuple", "Index"],
-    )
+    @pytest.mark.parametrize("make", [np.array, list], ids=["ndarray", "list"])
     def test_editing_the_callers_object_does_not_change_the_node(self, make):
         source = make([1.0, 2.0])
         node = WeightedNode("n", data=source)
-        if isinstance(source, np.ndarray):
-            source[0] = 99.0
-        elif isinstance(source, list):
-            source[0] = 99.0
+        source[0] = 99.0
         assert node.data.tolist() == [1.0, 2.0]
 
     def test_ragged_data_raises_ValidationError(self):

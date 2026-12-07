@@ -1,3 +1,7 @@
+from collections.abc import Iterator
+
+import pytest
+
 from scoringtree import bash_to_tree
 from scoringtree.utils.iterators import alongdepth_iter
 
@@ -18,8 +22,6 @@ class TestAlongDepthIter:
 
 class TestAbsoluteDepth:
     def test_depth_is_counted_from_the_root_of_the_whole_tree(self):
-        from scoringtree import alongdepth_iter, bash_to_tree
-
         root = bash_to_tree("A/{B/D,C/{E,F}}")
         subtree = root.children[1]
         assert [n.name for n in alongdepth_iter(subtree, depth=3)] == ["E", "F"]
@@ -29,19 +31,11 @@ class TestAbsoluteDepth:
 
 class TestSignature:
     def test_depth_is_keyword_only(self):
-        import pytest
-
-        from scoringtree import alongdepth_iter, bash_to_tree
-
         root = bash_to_tree("A/{B,C}")
         with pytest.raises(TypeError):
             alongdepth_iter(root, 2)
 
     def test_it_returns_an_iterator(self):
-        from collections.abc import Iterator
-
-        from scoringtree import alongdepth_iter, bash_to_tree
-
         root = bash_to_tree("A/{B,C}")
         iterator = alongdepth_iter(root, depth=2)
         assert isinstance(iterator, Iterator)

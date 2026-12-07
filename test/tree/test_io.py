@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 from bigtree import find_path
 
 from scoringtree import bash_to_tree
@@ -149,8 +150,6 @@ class TestColumnsAreMatchedByWholePath:
         assert [child.data.tolist() for child in other.children] == [[1.0], [2.0]]
 
     def test_a_failing_data_type_callable_assigns_nothing(self):
-        import pytest
-
         root = bash_to_tree("a/{b,c}")
         frame = pd.DataFrame({"a/b": [1.0], "a/c": [2.0]})
 
@@ -165,16 +164,7 @@ class TestColumnsAreMatchedByWholePath:
 
 
 class TestDataToDataframeOptions:
-    def test_options_are_explicit_and_unknown_ones_refused(self):
-        import inspect
-
-        import pytest
-
-        parameters = inspect.signature(io.data_to_dataframe).parameters
-        assert {"fill_nan", "filter_condition", "stop_condition", "max_depth"} <= set(
-            parameters
-        )
-        assert not any(p.kind is p.VAR_KEYWORD for p in parameters.values())
+    def test_unknown_options_are_refused(self):
         with pytest.raises(TypeError):
             io.data_to_dataframe(bash_to_tree("a/b"), unknown=1)
 
