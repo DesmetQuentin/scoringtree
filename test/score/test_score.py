@@ -414,3 +414,41 @@ class TestLeavesHaveTheSameLength:
             self._tree([3, 3]), scale_ensemble=self._tree([5, 5])
         )
         assert len(result.data) == 3
+
+
+class TestLeafScoresInputs:
+    VALUES = [-1.0, -2.0, -3.0]
+
+    @pytest.mark.parametrize(
+        "convert",
+        [pd.Series, np.array, list, tuple],
+        ids=["Series", "ndarray", "list", "tuple"],
+    )
+    def test_any_ordered_one_dimensional_collection_gives_a_Series(self, convert):
+        expected = score.compute_leaf_scores(pd.Series(self.VALUES), Metric("MB"))
+        actual = score.compute_leaf_scores(convert(self.VALUES), Metric("MB"))
+        assert isinstance(actual, pd.Series)
+        pd.testing.assert_series_equal(actual, expected)
+
+    def test_scale_ensemble_accepts_the_same_inputs(self):
+        actual = score.compute_leaf_scores(
+            np.array(self.VALUES), Metric("MB"), scale_ensemble=[-1.0, -2.0, -4.0]
+        )
+        assert isinstance(actual, pd.Series)
+
+    def test_a_set_is_refused(self):
+        with pytest.raises(TypeError, match="ordered one-dimensional"):
+            score.compute_leaf_scores(set(self.VALUES), Metric("MB"))
+
+    def test_scores_of_a_tree_are_Series_on_every_node(self):
+        root = bash_to_tree("a/{b,c}")
+        for child in root.children:
+            child.data = np.array(self.VALUES)
+            child.data_type = "MB"
+        scored = score.compute_scores(root)
+        for node in (scored, *scored.children):
+            assert isinstance(node.data, pd.Series)
+
+    def test_no_data_is_refused(self):
+        with pytest.raises(ValidationError, match="no data"):
+            score.compute_leaf_scores(None, Metric("MB"))

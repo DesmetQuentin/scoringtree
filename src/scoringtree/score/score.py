@@ -1,12 +1,12 @@
 import logging
-from typing import Any, Callable, Literal, Optional, TypeVar, Union
+from typing import Any, Callable, Literal, Optional, Sequence, TypeVar, Union
 
 import numpy as np
 from bigtree import find_full_path, postorder_iter
 from pandas import Series
 
 from ..errors import ConvergenceError, ValidationError
-from ..tree.weightednode import WeightedNode
+from ..tree.weightednode import WeightedNode, _to_series
 from .config import ScoringConfig, get_default_config
 from .expression import compile_expression
 from .metric import Metric
@@ -201,10 +201,10 @@ def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Series:
 
 
 def compute_leaf_scores(
-    data: Series,
+    data: Union[Series, np.ndarray, Sequence[float]],
     metric: Metric,
     *,
-    scale_ensemble: Optional[Series] = None,
+    scale_ensemble: Optional[Union[Series, np.ndarray, Sequence[float]]] = None,
     on_perfect: Literal["raise", "one"] = "raise",
     config: Optional[ScoringConfig] = None,
 ) -> Series:
@@ -247,6 +247,27 @@ def compute_leaf_scores(
         ConvergenceError: If the beta search of the exponential profile does not
             converge ('on_perfect' does not affect this).
     """
+    # Same inputs as the data of a node: any ordered one-dimensional collection
+    series = _to_series(data, "data")
+    if series is None:
+        raise ValidationError("There is no data to score.")
+    ensemble = (
+        None if scale_ensemble is None else _to_series(scale_ensemble, "scale_ensemble")
+    )
+    return _compute_leaf_scores(
+        series, metric, scale_ensemble=ensemble, on_perfect=on_perfect, config=config
+    )
+
+
+def _compute_leaf_scores(
+    data: Series,
+    metric: Metric,
+    *,
+    scale_ensemble: Optional[Series],
+    on_perfect: str,
+    config: Optional[ScoringConfig],
+) -> Series:
+    """Computes the scores of 'compute_leaf_scores' from Series."""
     config = get_default_config() if config is None else config
     if on_perfect not in ("raise", "one"):
         raise ValidationError(
