@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional, TypeVar
 
 from bigtree import Node, preorder_iter
 
+from ..errors import ValidationError
 from ..utils.formatting import _format_weight
 
 __all__ = ["WeightedNode"]
@@ -20,7 +21,7 @@ def _check_weight(weight: Any, path_name: str) -> None:
 
     Raises:
         TypeError: If the weight is neither None nor a real number.
-        ValueError: If the weight is not finite and strictly positive.
+        ValidationError: If the weight is not finite and strictly positive.
     """
     if weight is None:
         return
@@ -29,7 +30,7 @@ def _check_weight(weight: Any, path_name: str) -> None:
             f"Weights must be real numbers. Provided {weight!r} for node {path_name}."
         )
     if not math.isfinite(weight) or weight <= 0:
-        raise ValueError(
+        raise ValidationError(
             f"Weights must be finite and strictly positive. Provided {weight} for node {path_name}."
         )
 
@@ -105,7 +106,7 @@ class WeightedNode(Node):
 
         Raises:
             TypeError: If the weight is neither None nor a real number.
-            ValueError: If the weight is not finite and strictly positive.
+            ValidationError: If the weight is not finite and strictly positive.
         """
         _check_weight(new_weight, self.path_name)
         self._shut_down_siblings()
@@ -161,7 +162,7 @@ class WeightedNode(Node):
 
             else:
                 if len(sibling_weights) != n_siblings:
-                    raise ValueError(
+                    raise ValidationError(
                         "Incompatible weights: both 'None' and numbers among "
                         f"{self.path_name} and its siblings."
                     )
@@ -208,7 +209,7 @@ class WeightedNode(Node):
         """Aggregates data from child nodes based on their weights.
 
         Raises:
-            ValueError: If a child has no data, or if the data of the children do
+            ValidationError: If a child has no data, or if the data of the children do
                 not share the same index (they would be summed into NaNs).
         """
         if len(self.children) == 0:
@@ -220,14 +221,14 @@ class WeightedNode(Node):
 
         missing = [child.name for child in self.children if child.data is None]
         if missing:
-            raise ValueError(
+            raise ValidationError(
                 f"Can't aggregate under {self.path_name}: no data for {missing}."
             )
 
         # Summing series aligns them on their index: unmatched labels become NaN
         indexes = [getattr(child.data, "index", None) for child in self.children]
         if any(not _same_labels(indexes[0], index) for index in indexes[1:]):
-            raise ValueError(
+            raise ValidationError(
                 f"Can't aggregate under {self.path_name}: the data of the children "
                 "do not share the same index."
             )

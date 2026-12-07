@@ -3,6 +3,7 @@ from typing import Any, List, Optional, TypeVar
 
 from bigtree import yield_tree
 
+from ..errors import ValidationError
 from ..utils.formatting import _format_weight
 from .weightednode import WeightedNode
 
@@ -166,7 +167,7 @@ def print_tree(
         attr_str = ""
         if all_attrs or attr_list:
             if len(attr_bracket) != 2:
-                raise ValueError(
+                raise ValidationError(
                     f"Expect open and close brackets in 'attr_bracket', received {attr_bracket}"
                 )
             attr_bracket_open, attr_bracket_close = attr_bracket
@@ -198,7 +199,7 @@ def print_tree(
             weight_str = ""
         else:
             if len(weight_signs) != 3:
-                raise ValueError(
+                raise ValidationError(
                     f"Expect arrow, open and close brackets in 'weight_signs', received {weight_signs}"
                 )
             weight_arrow, weight_open, weight_close = weight_signs

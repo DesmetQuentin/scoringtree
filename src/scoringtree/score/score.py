@@ -5,9 +5,9 @@ import numpy as np
 from bigtree import find_full_path, postorder_iter
 from pandas import Series
 
+from ..errors import ConvergenceError, ValidationError
 from ..tree.weightednode import WeightedNode
 from .config import ScoringConfig, get_default_config
-from .errors import ConvergenceError
 from .expression import compile_expression
 from .metric import Metric
 
@@ -66,12 +66,14 @@ def _check_usable(data: Series, label: str, metric: Metric) -> None:
     """Refuses empty data and data holding NaN or infinite values.
 
     Raises:
-        ValueError: If the data is empty or not finite.
+        ValidationError: If the data is empty or not finite.
     """
     if data.empty:
-        raise ValueError(f"Empty {label} for metric '{metric.name}': nothing to score.")
+        raise ValidationError(
+            f"Empty {label} for metric '{metric.name}': nothing to score."
+        )
     if not np.isfinite(data.to_numpy(dtype=float)).all():
-        raise ValueError(
+        raise ValidationError(
             f"Non-finite {label} ({data.tolist()}) for metric '{metric.name}': "
             "NaN and infinite values must be removed or replaced first."
         )
@@ -97,7 +99,7 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
         The transformed pandas Series after applying exponential scoring.
 
     Raises:
-        ValueError: If the tuning metric does not vary with beta (e.g. data
+        ValidationError: If the tuning metric does not vary with beta (e.g. data
             without spread), so that no beta can be chosen.
         ConvergenceError: If the optimal beta lies on the edge of the search range.
     """
@@ -123,7 +125,7 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
         ):
             # Every beta is as good as any other: the optimum would be picked
             # among rounding errors
-            raise ValueError(
+            raise ValidationError(
                 "The tuning metric ('exp_tuning_metric') takes the same value for "
                 "every beta, so no beta can be chosen. This happens when the data "
                 "has no spread, e.g. a single value or identical values."
@@ -131,7 +133,7 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
         target = metric_target(metric_array)
         matches = np.flatnonzero(np.asarray(metric_array) == target)
         if matches.size == 0:
-            raise ValueError(
+            raise ValidationError(
                 "'exp_metric_target' must return one of the tuning metric values."
             )
         beta_opt_i = int(matches[0])  # first one in case of a tie
@@ -226,7 +228,7 @@ def compute_leaf_scores(
             profile still tunes its beta on `data`.
         on_perfect ("raise" or "one", optional): What to do with a perfect
             ensemble (all values ideal), which is pointless to rank. With "raise"
-            (default), raise a ValueError; with "one", give a score of 1 to every
+            (default), raise a ValidationError; with "one", give a score of 1 to every
             value. Imperfect data on a perfect scaling ensemble is refused in any
             case.
         config (ScoringConfig, optional): The configuration to use. Defaults to
@@ -236,7 +238,7 @@ def compute_leaf_scores(
         Series: The computed scores for the leaf node.
 
     Raises:
-        ValueError: If the data (or the scaling ensemble) is empty, holds NaN or
+        ValidationError: If the data (or the scaling ensemble) is empty, holds NaN or
             infinite values, or is invalid for the metric; if the transform of the
             metric returns positive or non-finite values; if the ensemble is
             perfect (unless `on_perfect` is "one"); or if `on_perfect` is neither
@@ -247,7 +249,7 @@ def compute_leaf_scores(
     """
     config = get_default_config() if config is None else config
     if on_perfect not in ("raise", "one"):
-        raise ValueError(
+        raise ValidationError(
             f'\'on_perfect\' must be "raise" or "one", not {on_perfect!r}.'
         )
 
@@ -256,12 +258,12 @@ def compute_leaf_scores(
     if scale_ensemble is not None:
         _check_usable(scale_ensemble, "scale_ensemble", metric)
     if not (data.apply(metric.valid_data)).all():
-        raise ValueError(f"Invalid data ({data}) for metric '{metric.name}'")
+        raise ValidationError(f"Invalid data ({data}) for metric '{metric.name}'")
     if (
         scale_ensemble is not None
         and not (scale_ensemble.apply(metric.valid_data)).all()
     ):
-        raise ValueError(
+        raise ValidationError(
             f"Invalid scale_ensemble ({scale_ensemble}) for metric '{metric.name}'"
         )
     raw_data = data
@@ -278,12 +280,12 @@ def compute_leaf_scores(
         if standardized is None:
             continue
         if not np.isfinite(standardized.to_numpy(dtype=float)).all():
-            raise ValueError(
+            raise ValidationError(
                 f"The transform of metric '{metric.name}' returned non-finite values "
                 f"for {raw_data.tolist()}."
             )
         if (standardized > 0).any():
-            raise ValueError(
+            raise ValidationError(
                 f"The transform of metric '{metric.name}' returned positive values, "
                 "but standardized values must be 0 (ideal) or negative."
             )
@@ -291,12 +293,12 @@ def compute_leaf_scores(
     # A perfect ensemble has no scale: its average cannot be centered around -1
     if _is_perfect(data if scale_ensemble is None else scale_ensemble):
         if scale_ensemble is not None and not _is_perfect(data):
-            raise ValueError(
+            raise ValidationError(
                 f"Perfect scaling ensemble for metric '{metric.name}': all its "
                 "values are ideal, so it provides no scale to score imperfect data."
             )
         if on_perfect == "raise":
-            raise ValueError(
+            raise ValidationError(
                 f"Perfect ensemble for metric '{metric.name}': all values are ideal, "
                 "so there is nothing to rank. Use 'on_perfect=\"one\"' to give them "
                 "all a score of 1."
@@ -319,7 +321,7 @@ def compute_leaf_scores(
         return _apply_cubic_scoring(data, config)
     elif profile == "linear":
         return _apply_linear_scoring(data, config)
-    raise ValueError(f"Unknown scoring profile '{profile}'.")  # pragma: no cover
+    raise ValidationError(f"Unknown scoring profile '{profile}'.")  # pragma: no cover
 
 
 def compute_scores(
@@ -352,7 +354,7 @@ def compute_scores(
             node, the copy is the detached subtree: it has no parent.
 
     Raises:
-        ValueError: If a leaf node is missing data or data type information,
+        ValidationError: If a leaf node is missing data or data type information,
             if (with `scale_ensemble`) a leaf has no data in it, or if a
             leaf cannot be scored (see `compute_leaf_scores`).
         ConvergenceError: If the exponential scoring of a leaf does not converge.
@@ -367,24 +369,24 @@ def compute_scores(
         if node.is_leaf:
             node_ = find_full_path(source, node.path_name)
             if node_.data is None:
-                raise ValueError(
+                raise ValidationError(
                     f"Missing data for {node_.path_name}. Can't compute leaf scores."
                 )
             if node_.data_type is None:
-                raise ValueError(
+                raise ValidationError(
                     f"Missing data type for {node_.path_name}. Can't compute leaf scores."
                 )
             scale_data = None
             if scale_ensemble is not None:
                 scale_node = find_full_path(scale_ensemble, node.path_name)
                 if scale_node is None or scale_node.data is None:
-                    raise ValueError(
+                    raise ValidationError(
                         f"Missing scaling ensemble data for {node.path_name}. "
                         "Can't compute leaf scores."
                     )
                 scale_data = scale_node.data
             if node_.data_type not in config.metrics:
-                raise ValueError(
+                raise ValidationError(
                     f"Unknown data type for {node_.path_name}: no metric named "
                     f"'{node_.data_type}' (available: {sorted(config.metrics)})."
                 )
@@ -398,7 +400,7 @@ def compute_scores(
                     config=config,
                 )
             except ValueError as e:
-                raise ValueError(
+                raise ValidationError(
                     f"Can't compute leaf scores for {node.path_name}. {e}"
                 ) from e
             except ConvergenceError as e:

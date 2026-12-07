@@ -3,6 +3,7 @@ from typing import Dict, Tuple, TypeVar
 
 from bigtree import find_names
 
+from ..errors import ValidationError
 from .weightednode import WeightedNode
 
 __all__ = [
@@ -22,7 +23,7 @@ def _nodes_by_name(tree: T, dict_weights: Dict[str, float]) -> Dict[str, Tuple[T
     nodes = {name: tuple(find_names(tree, name)) for name in dict_weights}
     unknown = [name for name, found in nodes.items() if not found]
     if unknown:
-        raise ValueError(f"No node of the tree is named {unknown}.")
+        raise ValidationError(f"No node of the tree is named {unknown}.")
     return nodes
 
 
@@ -30,7 +31,9 @@ def _check_children_have_weights(node: T, dict_weights: Dict[str, float]) -> Non
     """Refuses a dictionary which does not cover every child of the node."""
     missing = [child.name for child in node.children if child.name not in dict_weights]
     if missing:
-        raise ValueError(f"No weight is given for the children {missing} of the node.")
+        raise ValidationError(
+            f"No weight is given for the children {missing} of the node."
+        )
 
 
 def set_weight_by_name(tree: T, dict_weights: Dict[str, float]) -> None:
@@ -43,7 +46,7 @@ def set_weight_by_name(tree: T, dict_weights: Dict[str, float]) -> None:
         dict_weights (Dict[str, float]): A dictionary mapping node names to their new weights.
 
     Raises:
-        ValueError: If a name matches no node of the tree.
+        ValidationError: If a name matches no node of the tree.
     """
     nodes = _nodes_by_name(tree, dict_weights)
     for name, weight in dict_weights.items():
@@ -63,7 +66,7 @@ def mul_weight_by_name(tree: T, dict_weights: Dict[str, float]) -> None:
         dict_weights (Dict[str, float]): A dictionary mapping node names to multiplication factors.
 
     Raises:
-        ValueError: If a name matches no node of the tree.
+        ValidationError: If a name matches no node of the tree.
     """
     nodes = _nodes_by_name(tree, dict_weights)
     for name, weight in dict_weights.items():
@@ -88,7 +91,7 @@ def set_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
         dict_weights (Dict[str, float]): A dictionary mapping child node names to their new weights.
 
     Raises:
-        ValueError: If a child of the node has no entry in the dictionary.
+        ValidationError: If a child of the node has no entry in the dictionary.
     """
     _check_children_have_weights(node, dict_weights)
     for child in node.children:
@@ -108,7 +111,7 @@ def mul_children_weights(node: T, dict_weights: Dict[str, float]) -> None:
         dict_weights (Dict[str, float]): A dictionary mapping child node names to multiplication factors.
 
     Raises:
-        ValueError: If a child of the node has no entry in the dictionary.
+        ValidationError: If a child of the node has no entry in the dictionary.
     """
     _check_children_have_weights(node, dict_weights)
     for child in node.children:

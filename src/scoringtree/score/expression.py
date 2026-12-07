@@ -6,6 +6,8 @@ from typing import Any, Callable, Set, Tuple
 
 import numpy as np
 
+from ..errors import ValidationError
+
 __all__ = ["Expression", "compile_expression"]
 
 _BUILTIN_FUNCTIONS = frozenset({"abs", "float", "len", "max", "min", "sum"})
@@ -64,16 +66,16 @@ def _is_numpy_function(node: ast.AST) -> bool:
 
 
 def _check(node: ast.AST, parameters: Set[str]) -> None:
-    """Raises a ValueError on anything which is not explicitly allowed."""
+    """Raises a ValidationError on anything which is not explicitly allowed."""
     if _is_numpy_function(node):
         return
     if isinstance(node, ast.Name):
         if node.id not in parameters | _BUILTIN_FUNCTIONS:
-            raise ValueError(f"name '{node.id}' is not allowed")
+            raise ValidationError(f"name '{node.id}' is not allowed")
         return
     if isinstance(node, ast.Constant):
         if not isinstance(node.value, (bool, int, float, type(None))):
-            raise ValueError(f"constant {node.value!r} is not allowed")
+            raise ValidationError(f"constant {node.value!r} is not allowed")
         return
     if isinstance(node, ast.Call):
         is_builtin = (
@@ -81,16 +83,16 @@ def _check(node: ast.AST, parameters: Set[str]) -> None:
             and node.func.id in _BUILTIN_FUNCTIONS - parameters
         )
         if not (is_builtin or _is_numpy_function(node.func)):
-            raise ValueError(f"call to '{ast.unparse(node.func)}' is not allowed")
+            raise ValidationError(f"call to '{ast.unparse(node.func)}' is not allowed")
         for argument in node.args:
             _check(argument, parameters)
         for keyword in node.keywords:
             if keyword.arg is None:
-                raise ValueError("unpacking with '**' is not allowed")
+                raise ValidationError("unpacking with '**' is not allowed")
             _check(keyword.value, parameters)
         return
     if not isinstance(node, _PLAIN_NODES):
-        raise ValueError(
+        raise ValidationError(
             f"'{ast.unparse(node)}' ({type(node).__name__}) is not allowed"
         )
     for child in ast.iter_child_nodes(node):
@@ -146,7 +148,7 @@ def compile_expression(text: str) -> Expression:
         The corresponding function, which can be pickled.
 
     Raises:
-        ValueError: If the string is not valid Python, or uses anything which
+        ValidationError: If the string is not valid Python, or uses anything which
             is not allowed.
 
     Examples:
@@ -165,15 +167,15 @@ def compile_expression(text: str) -> Expression:
                 or arguments.kwonlyargs
                 or arguments.kwarg
             ):
-                raise ValueError("only plain lambda arguments are allowed")
+                raise ValidationError("only plain lambda arguments are allowed")
             parameters = {a.arg for a in arguments.posonlyargs + arguments.args}
             if any(name == "np" or name.startswith("__") for name in parameters):
-                raise ValueError("reserved argument name")
+                raise ValidationError("reserved argument name")
             _check(body.body, parameters)
         elif not _is_numpy_function(body):
-            raise ValueError("expected a lambda or an allowed NumPy function")
+            raise ValidationError("expected a lambda or an allowed NumPy function")
     except (SyntaxError, RecursionError) as e:
-        raise ValueError(f"invalid syntax: {e}") from e
+        raise ValidationError(f"invalid syntax: {e}") from e
 
     # '__import__' is needed by NumPy to emit warnings; expressions cannot name it
     namespace = {name: getattr(builtins, name) for name in _BUILTIN_FUNCTIONS}

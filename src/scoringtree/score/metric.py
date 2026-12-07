@@ -3,6 +3,7 @@ import numbers
 from dataclasses import dataclass
 from typing import Callable, Optional, Tuple, Union, cast
 
+from ..errors import ValidationError
 from .expression import compile_expression
 
 __all__ = ["Metric"]
@@ -29,7 +30,7 @@ class Metric:
 
     Raises:
         TypeError: If the name is not a string, a bound is not a real number or None, or the transform is neither a string nor callable.
-        ValueError: If the name is empty, the bounds are not a pair or are inconsistent or NaN, or the transform string is rejected.
+        ValidationError: If the name is empty, the bounds are not a pair or are inconsistent or NaN, or the transform string is rejected.
     """
 
     name: str
@@ -42,7 +43,7 @@ class Metric:
                 f"The name of a metric must be a string, not {self.name!r}."
             )
         if not self.name:
-            raise ValueError("The name of a metric cannot be empty.")
+            raise ValidationError("The name of a metric cannot be empty.")
 
         self._set("bounds", self._checked_bounds())
 
@@ -50,7 +51,7 @@ class Metric:
             try:
                 self._set("transform", compile_expression(self.transform))
             except ValueError as e:
-                raise ValueError(
+                raise ValidationError(
                     f"Provided 'transform' ({self.transform}) for metric '{self.name}' "
                     f"is rejected: {e}."
                 ) from e
@@ -67,7 +68,7 @@ class Metric:
         """Returns the bounds as a tuple, after checking them."""
         bounds = self.bounds
         if not isinstance(bounds, (tuple, list)) or len(bounds) != 2:
-            raise ValueError(
+            raise ValidationError(
                 f"Provided 'bounds' ({bounds}) for metric '{self.name}' is not a pair."
             )
         lower, upper = bounds
@@ -79,11 +80,11 @@ class Metric:
                     f"Provided 'bounds' ({bounds}) for metric '{self.name}' must hold real numbers or None."
                 )
             if math.isnan(bound):
-                raise ValueError(
+                raise ValidationError(
                     f"Provided 'bounds' ({bounds}) for metric '{self.name}' cannot hold NaN."
                 )
         if lower is not None and upper is not None and upper <= lower:
-            raise ValueError(
+            raise ValidationError(
                 f"Provided 'bounds' ({bounds}) for metric '{self.name}' inconsistent (lower bound is needed first)."
             )
         return (lower, upper)
