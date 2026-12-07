@@ -60,9 +60,9 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 ## 9. Changelog
 
-- [ ] Write `CHANGELOG.md` in the Keep a Changelog format, rebuilt from the commit history. There are no tags, so find the past versions from the `build: set the version` commits.
-- [ ] Group entries by Added, Changed, Fixed and Removed, and call out the breaking changes.
-- [ ] Add an `Unreleased` section that becomes `2.0.0`.
+- [x] Write `CHANGELOG.md` in the Keep a Changelog format, rebuilt from the commit history. There are no tags, so find the past versions from the `build: set the version` commits.
+- [x] Group entries by Added, Changed, Fixed and Removed, and call out the breaking changes.
+- [x] Add an `Unreleased` section that becomes `2.0.0`.
 
 ## 10. Release dry run
 
