@@ -2,11 +2,11 @@
 
 import ast
 import builtins
-from typing import Any, Callable, Set
+from typing import Any, Callable, Set, Tuple
 
 import numpy as np
 
-__all__ = ["compile_expression"]
+__all__ = ["Expression", "compile_expression"]
 
 _BUILTIN_FUNCTIONS = frozenset({"abs", "float", "len", "max", "min", "sum"})
 
@@ -97,7 +97,37 @@ def _check(node: ast.AST, parameters: Set[str]) -> None:
         _check(child, parameters)
 
 
-def compile_expression(text: str) -> Callable[..., Any]:
+class Expression:
+    """A function compiled from a string, which remembers its source.
+
+    It is called like the function it wraps. Keeping the text makes it
+    comparable, readable in a representation, and picklable (unpickling compiles
+    the text again, with the same checks).
+    """
+
+    __slots__ = ("text", "_function")
+
+    def __init__(self, text: str, function: Callable[..., Any]) -> None:
+        self.text = text
+        self._function = function
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        return self._function(*args, **kwargs)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Expression) and self.text == other.text
+
+    def __hash__(self) -> int:
+        return hash(self.text)
+
+    def __repr__(self) -> str:
+        return f"Expression({self.text!r})"
+
+    def __reduce__(self) -> Tuple[Any, ...]:
+        return compile_expression, (self.text,)
+
+
+def compile_expression(text: str) -> Expression:
     """Turns a string into a function, accepting only a safe subset of Python.
 
     The string must be a lambda, or the name of an allowed NumPy function
@@ -113,7 +143,7 @@ def compile_expression(text: str) -> Callable[..., Any]:
         text: The expression to compile.
 
     Returns:
-        The corresponding function.
+        The corresponding function, which can be pickled.
 
     Raises:
         ValueError: If the string is not valid Python, or uses anything which
@@ -148,6 +178,7 @@ def compile_expression(text: str) -> Callable[..., Any]:
     # '__import__' is needed by NumPy to emit warnings; expressions cannot name it
     namespace = {name: getattr(builtins, name) for name in _BUILTIN_FUNCTIONS}
     namespace["__import__"] = builtins.__import__
-    return eval(
+    function = eval(
         compile(tree, "<expression>", "eval"), {"__builtins__": namespace, "np": np}
     )
+    return Expression(text.strip(), function)
