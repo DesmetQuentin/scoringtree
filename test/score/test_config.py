@@ -478,3 +478,18 @@ class TestConfigIsFinalAndMessagesAreExact:
         assert ScoringConfig(config=dict(exp_beta_bounds=(1, 30))).parameters[
             "exp_beta_bounds"
         ] == (1, 30)
+
+
+class TestBetaGridNeedsAnInteriorPoint:
+    def test_an_increment_covering_the_whole_range_is_refused(self):
+        with pytest.raises(ValidationError, match="at most half the range"):
+            ScoringConfig(config=dict(exp_beta_bounds=(1, 2), exp_beta_increments=(1,)))
+
+    def test_half_the_range_is_enough(self):
+        config = ScoringConfig(
+            config=dict(exp_beta_bounds=(1, 3), exp_beta_increments=(1,))
+        )
+        assert config.parameters["exp_beta_increments"] == (1,)
+
+    def test_defaults_are_valid(self):
+        ScoringConfig()
