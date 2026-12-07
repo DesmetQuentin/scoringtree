@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional, Tuple, Union, cast
 
 from ..errors import ValidationError
-from .expression import compile_expression
+from ._expression import compile_expression
 
 __all__ = ["Metric"]
 

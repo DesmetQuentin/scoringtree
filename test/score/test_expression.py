@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from scoringtree import Metric, configure_scoring
-from scoringtree.score.expression import compile_expression
+from scoringtree.score._expression import compile_expression
 
 EXAMPLE_YAML = Path(__file__).parents[2] / "example" / "config_metrics.yaml"
 

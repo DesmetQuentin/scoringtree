@@ -93,7 +93,7 @@ def test_documented_expression_syntax_matches_the_allowed_one():
     import inspect
 
     from scoringtree import Metric
-    from scoringtree.score import expression
+    from scoringtree.score import _expression as expression
 
     doc = inspect.getdoc(Metric) or ""
     for name in sorted(expression._NUMPY_FUNCTIONS):
@@ -106,3 +106,11 @@ def test_the_score_package_exports_all_its_errors():
     for name in ("ConvergenceError", "ScoringTreeError", "ValidationError"):
         assert name in scoringtree.score.__all__
         assert getattr(scoringtree.score, name) is getattr(scoringtree, name)
+
+
+def test_the_expression_module_is_private():
+    import importlib
+
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("scoringtree.score.expression")
+    assert importlib.import_module("scoringtree.score._expression")

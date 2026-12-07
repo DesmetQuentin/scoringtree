@@ -8,8 +8,8 @@ from pandas import Series
 
 from ..errors import ConvergenceError, ValidationError
 from ..tree.weightednode import WeightedNode, _to_series
+from ._expression import compile_expression
 from .config import ScoringConfig, get_default_config
-from .expression import compile_expression
 from .metric import Metric
 
 __all__ = [

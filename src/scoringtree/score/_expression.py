@@ -152,7 +152,7 @@ def compile_expression(text: str) -> Expression:
             is not allowed.
 
     Examples:
-        >>> from scoringtree.score.expression import compile_expression
+        >>> from scoringtree.score._expression import compile_expression
         >>> compile_expression("lambda x: -abs(x - 1)")(3)
         -2
     """
