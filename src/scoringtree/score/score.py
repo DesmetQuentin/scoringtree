@@ -272,17 +272,23 @@ def compute_leaf_scores(
     4. Applies the appropriate scoring profile (exponential, cubic, or linear) based on the configuration.
 
     Args:
-        data (Series): The pandas Series containing the data for the leaf node.
+        data (Series, ndarray, list or tuple): The values of the leaf: any ordered
+            one-dimensional collection of real numbers. A Series keeps its index,
+            which the scores share; the others get a default one.
         metric (Metric): The metric object defining the scoring criteria.
-        scale_ensemble (Series, optional): Data of a scaling ensemble, from which
+        scale_ensemble (Series, ndarray, list or tuple, optional): Data of a scaling
+            ensemble (same kinds as `data`), from which
             the scale factor (step 3) is computed instead of `data` (the
             tolerance still comes from `data`, so that no score exceeds 1). The
             exponential profile also tunes its beta on the scaling ensemble.
-            Each score then depends only on its own data and on the scaling
+            Each score then depends only on its own value and on the scaling
             ensemble, not on the rest of `data`: a value gets the same score
             whatever it is scored with (e.g. to rank a small ensemble, too small
             for the exponential tuning to converge, on the scale of a larger one,
-            or to score a subset, or another period).
+            or to score a subset, or another period). The one exception is a
+            nonzero 'tolerance_parameter': the tolerance is taken from the best
+            value of `data` (so that no score exceeds 1), hence it depends on
+            the batch. It is 0 by default.
         on_perfect ("raise" or "one", optional): What to do with a perfect
             ensemble (all values ideal), which is pointless to rank. With "raise"
             (default), raise a ValidationError; with "one", give a score of 1 to every
@@ -295,12 +301,17 @@ def compute_leaf_scores(
         Series: The computed scores for the leaf node.
 
     Raises:
-        ValidationError: If the data (or the scaling ensemble) is empty, holds NaN or
-            infinite values, or is invalid for the metric; if the transform of the
-            metric returns positive or non-finite values; if the ensemble is
-            perfect (unless `on_perfect` is "one"); or if `on_perfect` is neither
-            "raise" nor "one"; or if the scaling ensemble is
-            perfect while the data is not.
+        TypeError: If the data (or the scaling ensemble) is not an ordered
+            one-dimensional collection (e.g. a set or a scalar).
+        ValidationError: If the data (or the scaling ensemble) is missing, empty,
+            multi-dimensional, not made of real numbers (booleans, complex
+            numbers and text are refused), holds NaN or infinite values, or is
+            invalid for the metric; if the transform of the metric fails or
+            returns positive or non-finite values; if the values are so large or
+            so small that the scale factor overflows or underflows; if the
+            ensemble is perfect (unless `on_perfect` is "one"); if `on_perfect`
+            is neither "raise" nor "one"; or if the scaling ensemble is perfect
+            while the data is not.
         ConvergenceError: If the beta search of the exponential profile does not
             converge ('on_perfect' does not affect this).
     """
@@ -469,7 +480,7 @@ def compute_scores(
             the one modified by 'configure_scoring'.
 
     Returns:
-        T: A copy of the tree with updated scores. When `root` is not a root
+        T: A copy of the tree with updated scores. When `tree` is not a root
             node, the copy is the detached subtree: it has no parent.
 
     Raises:
