@@ -221,14 +221,28 @@ class WeightedNode(Node):
         """Sets node attributes, as bigtree's helpers do when they build trees.
 
         bigtree writes straight into the instance dictionary, which would bypass
-        the 'weight' property (validation and relative weights).
+        the 'weight' property (validation and relative weights) and hide 'data'
+        behind its property (the value would be lost).
+
+        Raises:
+            TypeError: If the weight is not a real number, or the data is not an
+                ordered one-dimensional collection.
+            ValidationError: If the weight is not finite and strictly positive, or
+                the data is multi-dimensional.
 
         Args:
             attrs: A dictionary mapping attribute names to their values.
         """
         attrs = dict(attrs)
+        # Both are checked before anything is set: an error changes nothing
+        if "weight" in attrs:
+            _check_weight(attrs["weight"], self.path_name)
+        series = _to_series(attrs["data"], self.path_name) if "data" in attrs else None
         if "weight" in attrs:
             self.weight = attrs.pop("weight")
+        if "data" in attrs:
+            attrs.pop("data")
+            self._data = series
         super().set_attrs(attrs)
 
     @property
