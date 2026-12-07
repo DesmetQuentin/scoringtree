@@ -1,15 +1,15 @@
 import numpy as np
 import pytest
 
-from scoringtree.score import _config
+from scoringtree import configure_scoring
 
 
 @pytest.fixture(autouse=True)
 def fresh_scoring_config():
     """Isolates tests from each other: the scoring configuration is global."""
-    _config.reset()
+    configure_scoring(reset=True)
     yield
-    _config.reset()
+    configure_scoring(reset=True)
 
 
 @pytest.fixture

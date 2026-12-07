@@ -1,13 +1,14 @@
 import logging
-from typing import Optional, TypeVar
+from typing import Any, Callable, Optional, TypeVar, Union
 
 import numpy as np
 from bigtree import find_full_path, postorder_iter
 from pandas import Series
 
 from ..tree.weightednode import WeightedNode
-from .config import ScoringConfig, _config
+from .config import ScoringConfig, get_default_config
 from .errors import ConvergenceError
+from .expression import compile_expression
 from .metric import Metric
 
 __all__ = [
@@ -18,6 +19,11 @@ __all__ = [
 log = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=WeightedNode)
+
+
+def _function(value: Union[str, Callable[..., Any]]) -> Callable[..., Any]:
+    """Returns a parameter given as an expression string or as a function."""
+    return compile_expression(value) if isinstance(value, str) else value
 
 
 def _apply_delta_sigma(
@@ -46,7 +52,7 @@ def _apply_delta_sigma(
     Returns:
         The transformed pandas Series after applying the transformation.
     """
-    tolerance = config.config["tolerance_parameter"]
+    tolerance = config.parameters["tolerance_parameter"]
     delta = tolerance * abs(max(data))
     if scale_ensemble is None:
         scale_ensemble, scale_delta = data, delta
@@ -99,17 +105,19 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
         # Perfect data: every beta gives a score of 1
         return Series(1.0, index=data.index)
 
-    beta_bounds = config.config["exp_beta_bounds"]
+    tuning_metric = _function(config.parameters["exp_tuning_metric"])
+    metric_target = _function(config.parameters["exp_metric_target"])
+    beta_bounds = config.parameters["exp_beta_bounds"]
     values = data.to_numpy(dtype=float)
     converged = True
 
-    for iteration, beta_inc in enumerate(config.config["exp_beta_increments"]):
+    for iteration, beta_inc in enumerate(config.parameters["exp_beta_increments"]):
         beta_iter = np.arange(
             beta_bounds[0], beta_bounds[1] + beta_inc, beta_inc, dtype=float
         )
         # One row of scores per candidate beta
         score_mesh = beta_iter[:, np.newaxis] ** values[np.newaxis, :]
-        metric_array = [config._tuning_metric(scores) for scores in score_mesh]
+        metric_array = [tuning_metric(scores) for scores in score_mesh]
         if iteration == 0 and np.allclose(
             metric_array, metric_array[0], rtol=1e-9, atol=1e-12
         ):
@@ -120,7 +128,7 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
                 "every beta, so no beta can be chosen. This happens when the data "
                 "has no spread, e.g. a single value or identical values."
             )
-        target = config._metric_target(metric_array)
+        target = metric_target(metric_array)
         matches = np.flatnonzero(np.asarray(metric_array) == target)
         if matches.size == 0:
             raise ValueError(
@@ -151,8 +159,9 @@ def _apply_exponential_scoring(data: Series, config: ScoringConfig) -> Series:
 def _apply_cubic_scoring(data: Series, config: ScoringConfig) -> Series:
     """Applies cubic scoring to the input data.
 
-    This function uses the pre-configured cubic scoring function
-    (config._cubic_scoring) to transform the data.
+    The profile is a cubic polynomial centered on -1, where it equals 0.5. It is
+    0 at -2 and below, and 1 at 0. Its steepness around the center is set by the
+    'cubic_steepness' parameter.
 
     Args:
         data: The input pandas Series to be scored.
@@ -161,14 +170,21 @@ def _apply_cubic_scoring(data: Series, config: ScoringConfig) -> Series:
     Returns:
         The transformed pandas Series after applying cubic scoring.
     """
-    return data.apply(config._cubic_scoring)
+    # Actual steepness ranges between -50 and 100
+    steepness = 1.5 * config.parameters["cubic_steepness"] - 50
+    c = (1 - steepness / 100) * 0.5
+    a = 0.5 - c
+    shifted = data.to_numpy(dtype=float) + 1  # x - (-1)
+    scores = np.zeros(len(shifted))
+    inside = shifted > -1
+    scores[inside] = a * shifted[inside] ** 3 + c * shifted[inside] + 0.5
+    return Series(scores, index=data.index)
 
 
 def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Series:
     """Applies linear scoring to the input data.
 
-    This function uses the pre-configured linear scoring function
-    (config._linear_scoring) to transform the data.
+    The profile is a straight line equal to 0 at -2 and below, 0.5 at -1 and 1 at 0.
 
     Args:
         data: The input pandas Series to be scored.
@@ -177,7 +193,9 @@ def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Series:
     Returns:
         The transformed pandas Series after applying linear scoring.
     """
-    return data.apply(config._linear_scoring)
+    shifted = data.to_numpy(dtype=float) + 1  # x - (-1)
+    scores = np.where(shifted > -1, 0.5 * shifted + 0.5, 0.0)
+    return Series(scores, index=data.index)
 
 
 def compute_leaf_scores(
@@ -224,7 +242,7 @@ def compute_leaf_scores(
         ConvergenceError: If the beta search of the exponential profile does not
             converge ('raise_error' does not affect this).
     """
-    config = _config if config is None else config
+    config = get_default_config() if config is None else config
 
     # 1. Data validity check
     _check_usable(data_, "data", metric)
@@ -287,12 +305,14 @@ def compute_leaf_scores(
     data = _apply_delta_sigma(data, config, scale_ensemble)
 
     # 4. Applies the chosen scoring profile
-    if config.config["profile"] == "exponential":
+    profile = config.parameters["profile"]
+    if profile == "exponential":
         return _apply_exponential_scoring(data, config)
-    elif config.config["profile"] == "cubic":
+    elif profile == "cubic":
         return _apply_cubic_scoring(data, config)
-    else:  # 'linear'
+    elif profile == "linear":
         return _apply_linear_scoring(data, config)
+    raise ValueError(f"Unknown scoring profile '{profile}'.")  # pragma: no cover
 
 
 def compute_scores(
@@ -328,7 +348,7 @@ def compute_scores(
             leaf cannot be scored (see `compute_leaf_scores`).
         ConvergenceError: If the exponential scoring of a leaf does not converge.
     """
-    config = _config if config is None else config
+    config = get_default_config() if config is None else config
 
     root = root_.copy()
     root.empty_data()
