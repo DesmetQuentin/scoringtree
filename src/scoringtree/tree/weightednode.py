@@ -58,7 +58,14 @@ def _to_series(value: Any, path: str) -> Optional[pd.Series]:
             f"The data of '{path}' must be an ordered one-dimensional collection "
             f"(a Series, a numpy array, a list or a tuple), not {type(value).__name__}."
         )
-    array = np.asarray(value)
+    try:
+        # Always a copy: the node must not change when the caller edits their array
+        array = np.array(value)
+    except ValueError as error:
+        raise ValidationError(
+            f"The data of '{path}' must be a regular one-dimensional collection of "
+            f"numbers ({error})."
+        ) from error
     if array.ndim != 1:
         raise ValidationError(
             f"The data of '{path}' must be one-dimensional, got {array.ndim} dimensions."
