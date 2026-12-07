@@ -1,3 +1,4 @@
+import pickle
 from pathlib import Path
 
 import numpy as np
@@ -92,3 +93,32 @@ def test_example_configuration_strings_behave_as_plain_python():
         text = content["config"][key]
         assert compile_expression(text)(sample) == eval(text, {"np": np})(sample)
     configure_scoring(str(EXAMPLE_YAML), reset=True)
+
+
+class TestExpression:
+    @pytest.mark.parametrize(
+        "text, argument",
+        [("lambda x: -abs(x - 1)", 3.0), ("np.std", [1.0, 3.0])],
+    )
+    def test_survives_pickling(self, text, argument):
+        expression = compile_expression(text)
+        restored = pickle.loads(pickle.dumps(expression))
+        assert restored == expression
+        assert restored(argument) == expression(argument)
+
+    def test_pickling_checks_the_text_again(self):
+        # What is unpickled goes through compile_expression, not through eval alone
+        data = pickle.dumps(compile_expression("lambda x: x"))
+        assert b"compile_expression" in data
+
+    def test_equality_follows_the_text(self):
+        assert compile_expression("lambda x: x") == compile_expression("  lambda x: x ")
+        assert compile_expression("lambda x: x") != compile_expression("lambda x: -x")
+        assert compile_expression("lambda x: x") != "lambda x: x"
+        assert (
+            len({compile_expression("lambda x: x"), compile_expression("lambda x: x")})
+            == 1
+        )
+
+    def test_repr_shows_the_text(self):
+        assert repr(compile_expression("lambda x: -x")) == "Expression('lambda x: -x')"
