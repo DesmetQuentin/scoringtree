@@ -8,10 +8,10 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 ## 1. Independent review
 
-- [ ] Run a one-off reviewer with no project background, read-only, on the whole repository. It reports ranked findings (file and line, failure scenario, confidence) for:
+- [x] Run a one-off reviewer with no project background, read-only, on the whole repository. It reports ranked findings (file and line, failure scenario, confidence) for:
   - correctness bugs;
   - the public API, ahead of the semver freeze.
-- [ ] Verify each finding, then triage it: fix, defer, or reject.
+- [x] Verify each finding, then triage it: fix, defer, or reject.
 
 ## 2. Bug fixes
 
