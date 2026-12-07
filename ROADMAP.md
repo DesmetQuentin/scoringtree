@@ -15,15 +15,15 @@ The steps are ordered on purpose. Anything that can change the API or the behavi
 
 ## 2. Bug fixes
 
-- [ ] Fix the confirmed bugs, each with a regression test and a `fix:` commit.
-- [ ] Check the likely weak spots regardless of the review: edge cases in `score/score.py` and `score/config.py`, `WeightedNode` arithmetic, parsing in `tree/construct.py` and `tree/io.py`, Windows paths.
+- [x] Fix the confirmed bugs, each with a regression test and a `fix:` commit.
+- [x] Check the likely weak spots regardless of the review: edge cases in `score/score.py` and `score/config.py`, `WeightedNode` arithmetic, parsing in `tree/construct.py` and `tree/io.py`, Windows paths.
 
 ## 3. Public API
 
-- [ ] Settle what is public: `__all__`, the subpackage exports, and which names become private (`_`-prefixed).
-- [ ] Make naming and signatures consistent.
-- [ ] Complete the docstrings and type hints of the public surface.
-- [ ] Apply the remaining breaking changes now. After v2.0.0 they cost a major version.
+- [x] Settle what is public: `__all__`, the subpackage exports, and which names become private (`_`-prefixed).
+- [x] Make naming and signatures consistent.
+- [x] Complete the docstrings and type hints of the public surface.
+- [x] Apply the remaining breaking changes now. After v2.0.0 they cost a major version.
 
 ## 4. Dependencies
 
