@@ -522,7 +522,7 @@ def compute_scores(
         ValidationError: If a leaf node is missing data or data type information,
             if the scaling ensemble has no leaf at the path of a scored one,
             if the data of the leaves (or of the scaling ensemble) do not all have
-            the same length,
+            the same length, if siblings mix weighted and unweighted nodes,
             if (with `scale_ensemble`) a leaf has no data in it, or if a
             leaf cannot be scored (see `compute_leaf_scores`).
         ConvergenceError: If the exponential scoring of a leaf does not converge.

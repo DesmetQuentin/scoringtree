@@ -254,7 +254,11 @@ class WeightedNode(Node):
 
     @property
     def rweight(self) -> float:
-        """Gets the relative weight of the node within its sibling group."""
+        """Gets the relative weight of the node within its sibling group.
+
+        Raises:
+            ValidationError: If some siblings have a weight and others have none.
+        """
         if not self._rweight_ready:
             self._update_sibling_rweights()
         assert self.__rweight is not None
@@ -310,9 +314,14 @@ class WeightedNode(Node):
                 node._update_sibling_rweights()
 
     def copy(self: T) -> T:
-        """Deep copies this node and its descendants (and the chain of its ancestors, as a deep copy does).
+        """Deep copies the whole tree this node belongs to, and returns the copy of this node.
 
-        The relative weights are computed first so that the copy keeps them.
+        As any deep copy does, it copies everything reachable from the node, hence
+        its ancestors, their other children included. The relative weights are
+        computed first so that the copy keeps them.
+
+        Raises:
+            ValidationError: If some siblings have a weight and others have none.
         """
         self._compute_rweights()
         return copy.deepcopy(self)
@@ -341,8 +350,10 @@ class WeightedNode(Node):
         """Aggregates data from child nodes based on their weights.
 
         Raises:
-            ValidationError: If a child has no data, or if the data of the children do
-                not share the same index (they would be summed into NaNs).
+            ValidationError: If a child has no data, if the data of the children do
+                not share the same index (they would be summed into NaNs) or an index
+                has repeated labels, or if some children have a weight and others
+                have none.
         """
         if len(self.children) == 0:
             log.warning(

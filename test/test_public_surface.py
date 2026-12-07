@@ -114,3 +114,27 @@ def test_the_expression_module_is_private():
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("scoringtree.score.expression")
     assert importlib.import_module("scoringtree.score._expression")
+
+
+def test_every_module_of_the_package_defines_its_exports():
+    import importlib
+    import pkgutil
+
+    missing = []
+    for info in pkgutil.walk_packages(scoringtree.__path__, "scoringtree."):
+        if info.name.rsplit(".", 1)[-1].startswith("_"):
+            continue
+        module = importlib.import_module(info.name)
+        if not hasattr(module, "__all__"):
+            missing.append(info.name)
+    assert not missing
+
+
+def test_star_import_of_the_config_module_exports_only_its_api():
+    namespace: dict = {}
+    exec("from scoringtree.score.config import *", namespace)
+    assert set(namespace) - {"__builtins__"} == {
+        "ScoringConfig",
+        "configure_scoring",
+        "get_default_config",
+    }

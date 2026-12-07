@@ -10,6 +10,8 @@ from ..errors import ValidationError
 from ._expression import compile_expression
 from .metric import Metric
 
+__all__ = ["ScoringConfig", "configure_scoring", "get_default_config"]
+
 
 def _default_parameters() -> Dict[str, Any]:
     """Returns the default configuration parameters."""
