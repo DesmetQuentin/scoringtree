@@ -199,7 +199,7 @@ def _apply_linear_scoring(data: Series, config: ScoringConfig) -> Series:
 
 
 def compute_leaf_scores(
-    data_: Series,
+    data: Series,
     metric: Metric,
     scale_ensemble: Optional[Series] = None,
     raise_error: bool = True,
@@ -245,11 +245,11 @@ def compute_leaf_scores(
     config = get_default_config() if config is None else config
 
     # 1. Data validity check
-    _check_usable(data_, "data", metric)
+    _check_usable(data, "data", metric)
     if scale_ensemble is not None:
         _check_usable(scale_ensemble, "scale_ensemble", metric)
-    if not (data_.apply(metric.valid_data)).all():
-        raise ValueError(f"Invalid data ({data_}) for metric '{metric.name}'")
+    if not (data.apply(metric.valid_data)).all():
+        raise ValueError(f"Invalid data ({data}) for metric '{metric.name}'")
     if (
         scale_ensemble is not None
         and not (scale_ensemble.apply(metric.valid_data)).all()
@@ -257,7 +257,7 @@ def compute_leaf_scores(
         raise ValueError(
             f"Invalid scale_ensemble ({scale_ensemble}) for metric '{metric.name}'"
         )
-    data = data_.copy()
+    raw_data = data
 
     # 2. Standardization: x -> X
     # - Function based on the metric
@@ -273,7 +273,7 @@ def compute_leaf_scores(
         if not np.isfinite(standardized.to_numpy(dtype=float)).all():
             raise ValueError(
                 f"The transform of metric '{metric.name}' returned non-finite values "
-                f"for {data_.tolist()}."
+                f"for {raw_data.tolist()}."
             )
         if (standardized > 0).any():
             raise ValueError(
@@ -316,7 +316,7 @@ def compute_leaf_scores(
 
 
 def compute_scores(
-    root_: T,
+    root: T,
     scale_ensemble: Optional[T] = None,
     raise_error: bool = True,
     config: Optional[ScoringConfig] = None,
@@ -350,12 +350,13 @@ def compute_scores(
     """
     config = get_default_config() if config is None else config
 
-    root = root_.copy()
+    source = root
+    root = source.copy()
     root.empty_data()
 
     for node in postorder_iter(root):
         if node.is_leaf:
-            node_ = find_full_path(root_, node.path_name)
+            node_ = find_full_path(source, node.path_name)
             if node_.data is None:
                 raise ValueError(
                     f"Missing data for {node_.path_name}. Can't compute leaf scores."

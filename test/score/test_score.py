@@ -21,6 +21,19 @@ class TestComputeLeafScores:
         with pytest.raises(ValueError):
             score.compute_leaf_scores(data, metric)
 
+    def test_arguments_are_named_as_documented(self):
+        data = pd.Series([-0.2, -1.0, -1.8])
+        by_keyword = score.compute_leaf_scores(data=data, metric=Metric("MB"))
+        pd.testing.assert_series_equal(
+            by_keyword, score.compute_leaf_scores(data, Metric("MB"))
+        )
+
+    def test_input_data_is_not_modified(self):
+        data = pd.Series([-0.2, -1.0, -1.8])
+        before = data.copy()
+        score.compute_leaf_scores(data, Metric("MB"))
+        pd.testing.assert_series_equal(data, before)
+
     @pytest.mark.parametrize("profile", ["linear", "cubic", "exponential"])
     @pytest.mark.parametrize(
         "values", [[1, 2, 3, np.nan], [np.nan, 1, 2, 3], [1, 2, np.inf], [-np.inf, 1]]
@@ -279,6 +292,14 @@ class TestComputeScores:
         scores = score.compute_scores(ensemble)
         scores_sub = score.compute_scores(subset, scale_ensemble=ensemble)
         pd.testing.assert_series_equal(scores.data.iloc[[2, 5]], scores_sub.data)
+
+    def test_root_argument_is_named_as_documented(self, rng):
+        root = bash_to_tree("a/{b,c}")
+        for leaf in root.leaves:
+            leaf.data = pd.Series(rng.uniform(-1, 1, size=5))
+            leaf.data_type = "MB"
+        by_keyword = score.compute_scores(root=root)
+        pd.testing.assert_series_equal(by_keyword.data, score.compute_scores(root).data)
 
     def test_scores_of_a_subtree_are_detached_from_the_tree(self, rng):
         root = bash_to_tree("a/{b/{d,e},c/{d,e}}")
